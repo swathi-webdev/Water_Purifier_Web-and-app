@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "AquaPure",
+    "slug": "water-purifier-project",
+    "scheme": "aquapure",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ]
+  }
+}

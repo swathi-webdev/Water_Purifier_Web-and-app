@@ -1,0 +1,208 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: checks if the caller is signed in with Firebase Auth.
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper: checks if the caller owns the document matching their Firebase UID.
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Helper: verifies admin privileges stored in users/{uid}.role == 'admin'.
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Helper: verifies approved dealer status so pending/rejected dealers cannot place bulk orders.
+    function isApprovedDealer() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'dealer'
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.dealerStatus == 'approved';
+    }
+
+    // USERS COLLECTION
+    // - Users can read only their own profile; admins can read all user profiles.
+    // - Self-registration can ONLY create 'customer' or 'dealer' with dealerStatus 'pending' (never 'admin').
+    // - Users cannot escalate their own role or dealerStatus on update.
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      allow create: if isAdmin()
+        || (
+          isOwner(userId)
+          && request.resource.data.uid == request.auth.uid
+          && (
+            (request.resource.data.role == 'customer' && request.resource.data.dealerStatus == null)
+            || (request.resource.data.role == 'dealer' && request.resource.data.dealerStatus == 'pending')
+          )
+        );
+
+      allow update: if isAdmin()
+        || (
+          isOwner(userId)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.dealerStatus == resource.data.dealerStatus
+          && request.resource.data.uid == resource.data.uid
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // DEALER APPLICATIONS COLLECTION
+    // - Applicants can read and submit only their own pending application linked by UID.
+    // - Only admins can read all applications and approve/reject dealers.
+    match /dealerApplications/{dealerId} {
+      allow read: if isOwner(dealerId) || isAdmin();
+
+      allow create: if isAdmin()
+        || (
+          isOwner(dealerId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.status == 'pending'
+        );
+
+      allow update, delete: if isAdmin();
+    }
+
+    // PRODUCTS COLLECTION
+    // - Customers and dealers can browse products.
+    // - Only admins can add, edit, deactivate, or update stock/prices.
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // CATEGORIES COLLECTION
+    // - Public read for catalog filtering; only admins can create or delete categories.
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ADMIN LOGS COLLECTION
+    // - Immutable audit trail readable and writable strictly by admins.
+    match /adminLogs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // CARTS COLLECTION
+    // - Each authenticated customer can read and write only their own cart document.
+    match /carts/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // ORDERS COLLECTION
+    // - Customers can create orders only for themselves starting as Pending.
+    // - Customers can read only their own orders and cancel only while Pending.
+    // - Only admins can confirm, process, ship, deliver, or update payment status.
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.paymentStatus == 'Pending'
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount > 0;
+
+      allow update: if isAdmin()
+        || (
+          isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && resource.data.status == 'Pending'
+          && request.resource.data.status == 'Cancelled'
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.totalAmount == resource.data.totalAmount
+          && request.resource.data.paymentStatus == resource.data.paymentStatus
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // DEALER BULK ORDERS COLLECTION
+    // - Only approved dealers can create wholesale orders for themselves starting as Pending.
+    // - Pending or rejected dealers are blocked at database rule level.
+    // - Dealers read only their own bulk orders and can cancel only while Pending.
+    match /dealerOrders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.dealerId == request.auth.uid);
+
+      allow create: if isApprovedDealer()
+        && request.resource.data.dealerId == request.auth.uid
+        && request.resource.data.status == 'Pending'
+        && request.resource.data.paymentStatus == 'Pending'
+        && request.resource.data.items is list
+        && request.resource.data.items.size() > 0
+        && request.resource.data.totalAmount is number
+        && request.resource.data.totalAmount > 0;
+
+      allow update: if isAdmin()
+        || (
+          isApprovedDealer()
+          && resource.data.dealerId == request.auth.uid
+          && resource.data.status == 'Pending'
+          && request.resource.data.status == 'Cancelled'
+          && request.resource.data.dealerId == resource.data.dealerId
+          && request.resource.data.totalAmount == resource.data.totalAmount
+          && request.resource.data.paymentStatus == resource.data.paymentStatus
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // SERVICES COLLECTION
+    // - Signed-in customers can create service bookings only for themselves as Pending.
+    // - Customers can read only their own service bookings; admins manage status/technician.
+    match /services/{serviceId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'Pending';
+
+      allow update, delete: if isAdmin();
+    }
+
+    // NOTIFICATIONS COLLECTION
+    // - Users can read their own notifications or broadcast ('all') offers.
+    // - Customers can mark only their own notifications as read and log their own
+    //   order/service confirmation alerts; admins can publish all notification types.
+    match /notifications/{notificationId} {
+      allow read: if isAdmin()
+        || resource.data.userId == 'all'
+        || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isAdmin()
+        || (
+          isSignedIn()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.type in ['Order confirmation', 'Service updates']
+        );
+
+      allow update: if isAdmin()
+        || (
+          isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.type == resource.data.type
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // Deny all other unconfigured collections by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

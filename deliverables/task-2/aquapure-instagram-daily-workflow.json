@@ -1,0 +1,819 @@
+{
+  "name": "AquaPure Daily Instagram Product Publisher",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Daily Schedule Trigger (9 AM)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_DOCUMENT_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Products"
+        },
+        "options": {}
+      },
+      "id": "node-read-products-sheet",
+      "name": "Read Products from Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        300
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "AquaPure Google Sheets OAuth2"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((item) => item.json);\nconst todayIsoDate = new Date().toISOString().slice(0, 10);\n\n// Prevent posting more than once on the same calendar date.\nconst alreadyPostedToday = rows.some((row) => {\n  const status = String(row['Posting Status'] || '').trim().toLowerCase();\n  const postedDate = String(row['Posting Date'] || '').trim();\n  return status === 'posted' && postedDate === todayIsoDate;\n});\n\nif (alreadyPostedToday) {\n  return [\n    {\n      json: {\n        shouldPost: false,\n        reason: `A product was already posted today (${todayIsoDate}). Skipping to maintain 1 post per day.`,\n      },\n    },\n  ];\n}\n\n// Pick the first product that has NOT been posted yet.\nconst nextUnpostedProduct = rows.find((row) => {\n  const productId = String(row['Product ID'] || '').trim();\n  const status = String(row['Posting Status'] || '').trim().toLowerCase();\n  return Boolean(productId) && status !== 'posted';\n});\n\nif (!nextUnpostedProduct) {\n  return [\n    {\n      json: {\n        shouldPost: false,\n        reason: 'No unposted products remain in Google Sheets.',\n      },\n    },\n  ];\n}\n\nconst productName = String(nextUnpostedProduct['Product Name'] || '').trim();\nconst category = String(nextUnpostedProduct['Category'] || '').trim();\nconst price = String(nextUnpostedProduct['Price'] || '').trim();\nconst description = String(nextUnpostedProduct['Description'] || '').trim();\nconst customPrompt = String(nextUnpostedProduct['Image Prompt'] || '').trim();\n\nconst imagePrompt =\n  customPrompt ||\n  `Clean minimalist studio product photography of ${productName} (${category}) in a bright modern Indian kitchen with crystal clear water, AquaPure teal and white branding aesthetic, high resolution`;\n\nconst captionPrompt = `You are the social media manager for AquaPure Water Purifiers in India.\nWrite one engaging, trustworthy Instagram post caption (under 140 words) for this product:\n- Product Name: ${productName}\n- Category: ${category}\n- Price: INR ${price}\n- Key Features: ${description}\n\nRequirements:\n- Include 2 short bullet benefits for clean safe drinking water.\n- Add a clear call to action (Order via the AquaPure App).\n- End with 6 relevant hashtags (#AquaPure #CleanDrinkingWater #WaterPurifier #HealthyHome #PureWater #India).\nReturn only the ready-to-publish Instagram caption text.`;\n\nreturn [\n  {\n    json: {\n      shouldPost: true,\n      todayIsoDate,\n      productId: String(nextUnpostedProduct['Product ID']).trim(),\n      productName,\n      category,\n      price,\n      description,\n      imagePrompt,\n      captionPrompt,\n    },\n  },\n];"
+      },
+      "id": "node-select-unposted-product",
+      "name": "Select One Unposted Product",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-should-post",
+              "leftValue": "={{ $json.shouldPost }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-product-available",
+      "name": "Product Available to Post?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        840,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={{ $env.GEMINI_API_KEY }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": $json.captionPrompt\n        }\n      ]\n    }\n  ],\n  \"generationConfig\": {\n    \"temperature\": 0.7,\n    \"maxOutputTokens\": 350\n  }\n} }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-gemini-caption",
+      "name": "Gemini: Generate Caption & Hashtags",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1060,
+        160
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const selectedProduct = $('Select One Unposted Product').first().json;\nconst geminiData = $input.first().json;\n\nconst generatedCaption = String(\n  geminiData?.candidates?.[0]?.content?.parts?.[0]?.text || ''\n).trim();\n\nif (!generatedCaption) {\n  throw new Error('Gemini API returned an empty caption response.');\n}\n\n// Instagram Graph API caps captions at 2200 characters.\nconst safeCaption = generatedCaption.slice(0, 2150);\n\nreturn [\n  {\n    json: {\n      ...selectedProduct,\n      generatedCaption: safeCaption,\n    },\n  },\n];"
+      },
+      "id": "node-parse-caption",
+      "name": "Parse & Validate Caption",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        120
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.HUGGINGFACE_API_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"inputs\": $json.imagePrompt\n} }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          },
+          "timeout": 90000
+        }
+      },
+      "id": "node-hf-generate-image",
+      "name": "Hugging Face: Generate Product Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1500,
+        80
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.cloudinary.com/v1_1/{{ $env.CLOUDINARY_CLOUD_NAME }}/image/upload",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "upload_preset",
+              "value": "={{ $env.CLOUDINARY_UPLOAD_PRESET }}"
+            },
+            {
+              "name": "folder",
+              "value": "aquapure/instagram-daily"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node-cloudinary-upload",
+      "name": "Cloudinary: Upload Promotional Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1720,
+        40
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.META_IG_BUSINESS_ACCOUNT_ID }}/media",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.META_INSTAGRAM_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.secure_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Parse & Validate Caption').first().json.generatedCaption }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-meta-create-container",
+      "name": "Meta Graph API: Create IG Media Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1940,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "node-wait-ig-processing",
+      "name": "Wait for IG Media Processing",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2140,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.META_IG_BUSINESS_ACCOUNT_ID }}/media_publish",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.META_INSTAGRAM_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.id }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "node-meta-publish",
+      "name": "Meta Graph API: Publish IG Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2340,
+        0
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-ig-id-present",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-verify-meta-response",
+      "name": "Verify Meta Publish Confirmed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_DOCUMENT_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Products"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Product ID": "={{ $('Parse & Validate Caption').first().json.productId }}",
+            "Generated Caption": "={{ $('Parse & Validate Caption').first().json.generatedCaption }}",
+            "Image URL": "={{ $('Cloudinary: Upload Promotional Image').first().json.secure_url }}",
+            "Posting Status": "Posted",
+            "Posting Date": "={{ $('Parse & Validate Caption').first().json.todayIsoDate }}"
+          },
+          "matchingColumns": [
+            "Product ID"
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-update-sheet-posted",
+      "name": "Google Sheets: Mark Product Posted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2760,
+        -80
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "AquaPure Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_DOCUMENT_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ new Date().toISOString() }}",
+            "Product ID": "={{ $('Parse & Validate Caption').first().json.productId }}",
+            "Product Name": "={{ $('Parse & Validate Caption').first().json.productName }}",
+            "Step": "Instagram Publish",
+            "Status": "Success",
+            "Instagram Media ID": "={{ $('Meta Graph API: Publish IG Post').first().json.id }}",
+            "Error Message": ""
+          }
+        },
+        "options": {}
+      },
+      "id": "node-log-success",
+      "name": "Log Success to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2980,
+        -80
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "AquaPure Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputJson = $input.first().json || {};\nlet selected = {};\ntry {\n  selected = $('Select One Unposted Product').first().json || {};\n} catch {\n  selected = {};\n}\n\nconst errorMessage =\n  inputJson?.error?.message ||\n  inputJson?.message ||\n  inputJson?.reason ||\n  JSON.stringify(inputJson);\n\nreturn [\n  {\n    json: {\n      timestamp: new Date().toISOString(),\n      todayIsoDate: selected.todayIsoDate || new Date().toISOString().slice(0, 10),\n      productId: selected.productId || 'N/A',\n      productName: selected.productName || 'N/A',\n      step: 'Instagram Daily Automation',\n      status: selected.shouldPost === false ? 'Skipped' : 'Failed',\n      errorMessage: String(errorMessage).slice(0, 500),\n      hasProductToMarkFailed: Boolean(selected.productId),\n    },\n  },\n];"
+      },
+      "id": "node-format-failure",
+      "name": "Build Failure / Skip Log Entry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-has-product-id",
+              "leftValue": "={{ $json.hasProductToMarkFailed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            },
+            {
+              "id": "cond-is-failed",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "Failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-if-mark-failed",
+      "name": "Should Mark Product Failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_DOCUMENT_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Products"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Product ID": "={{ $json.productId }}",
+            "Posting Status": "Failed",
+            "Posting Date": "={{ $json.todayIsoDate }}"
+          },
+          "matchingColumns": [
+            "Product ID"
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-update-sheet-failed",
+      "name": "Google Sheets: Mark Product Failed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2980,
+        260
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "AquaPure Google Sheets OAuth2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $env.GOOGLE_SHEET_DOCUMENT_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Logs"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $('Build Failure / Skip Log Entry').first().json.timestamp }}",
+            "Product ID": "={{ $('Build Failure / Skip Log Entry').first().json.productId }}",
+            "Product Name": "={{ $('Build Failure / Skip Log Entry').first().json.productName }}",
+            "Step": "={{ $('Build Failure / Skip Log Entry').first().json.step }}",
+            "Status": "={{ $('Build Failure / Skip Log Entry').first().json.status }}",
+            "Instagram Media ID": "",
+            "Error Message": "={{ $('Build Failure / Skip Log Entry').first().json.errorMessage }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node-log-failure",
+      "name": "Log Failure / Skip to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3200,
+        360
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "AquaPure Google Sheets OAuth2"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily Schedule Trigger (9 AM)": {
+      "main": [
+        [
+          {
+            "node": "Read Products from Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Products from Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Select One Unposted Product",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select One Unposted Product": {
+      "main": [
+        [
+          {
+            "node": "Product Available to Post?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Available to Post?": {
+      "main": [
+        [
+          {
+            "node": "Gemini: Generate Caption & Hashtags",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini: Generate Caption & Hashtags": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate Caption",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Validate Caption": {
+      "main": [
+        [
+          {
+            "node": "Hugging Face: Generate Product Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hugging Face: Generate Product Image": {
+      "main": [
+        [
+          {
+            "node": "Cloudinary: Upload Promotional Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cloudinary: Upload Promotional Image": {
+      "main": [
+        [
+          {
+            "node": "Meta Graph API: Create IG Media Container",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Graph API: Create IG Media Container": {
+      "main": [
+        [
+          {
+            "node": "Wait for IG Media Processing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for IG Media Processing": {
+      "main": [
+        [
+          {
+            "node": "Meta Graph API: Publish IG Post",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Graph API: Publish IG Post": {
+      "main": [
+        [
+          {
+            "node": "Verify Meta Publish Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Meta Publish Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets: Mark Product Posted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Failure / Skip Log Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets: Mark Product Posted": {
+      "main": [
+        [
+          {
+            "node": "Log Success to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Failure / Skip Log Entry": {
+      "main": [
+        [
+          {
+            "node": "Should Mark Product Failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Mark Product Failed?": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets: Mark Product Failed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Failure / Skip to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets: Mark Product Failed": {
+      "main": [
+        [
+          {
+            "node": "Log Failure / Skip to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
