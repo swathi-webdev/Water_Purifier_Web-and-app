@@ -53,7 +53,7 @@ export function AdminLoginPage() {
           </div>
           <h1 className="text-2xl font-bold text-[#1F2937]">AquaPure Admin</h1>
           <p className="text-sm text-gray-500 mt-1 text-center">
-            Sign in with an administrator account (`role: admin`)
+            Sign in with an administrator account
           </p>
         </div>
 
