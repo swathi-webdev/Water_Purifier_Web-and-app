@@ -189,7 +189,7 @@ export default function DealerWholesaleScreen() {
           });
           if (razorpaySession.mode === "backend" && razorpaySession.checkoutUrl) {
             await Linking.openURL(razorpaySession.checkoutUrl);
-            router.push("/(dealer)/(tabs)/bulk-orders");
+            router.push("/(dealer)/portal/bulk-orders");
             return;
           }
 
@@ -507,7 +507,7 @@ export default function DealerWholesaleScreen() {
             navigateOnClose: false,
           }));
           if (shouldNavigate) {
-            router.push("/(dealer)/(tabs)/bulk-orders");
+            router.push("/(dealer)/portal/bulk-orders");
           }
         }}
       />
@@ -534,7 +534,7 @@ export default function DealerWholesaleScreen() {
         }}
         onDismiss={() => {
           setInAppRazorpaySession(null);
-          router.push("/(dealer)/(tabs)/bulk-orders");
+          router.push("/(dealer)/portal/bulk-orders");
         }}
       />
     </SafeAreaView>

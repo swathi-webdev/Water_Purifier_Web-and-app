@@ -71,7 +71,7 @@ export function getDashboardRouteForProfile(profile: UserProfile | null): string
 
   if (profile.role === "dealer") {
     if (profile.dealerStatus === "approved") {
-      return "/(dealer)/(tabs)";
+      return "/(dealer)/portal";
     }
     if (profile.dealerStatus === "rejected") {
       return "/(dealer)/rejected";

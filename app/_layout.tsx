@@ -27,10 +27,17 @@ import { CartProvider } from "../context/CartContext";
 import { ProductsProvider } from "../context/ProductsContext";
 import { SystemNotificationBridge } from "../services/systemNotificationService";
 
+export const unstable_settings = {
+  anchor: "(tabs)",
+};
+
 function RoleBasedNavigationGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const routerRef = useRef(router);
-  routerRef.current = router;
+
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
   const segments = useSegments();
   const rootNavigationState = useRootNavigationState();
   const { isAuthLoading, isAuthenticated, userProfile, authFeedback, clearAuthFeedback } =
@@ -67,7 +74,7 @@ function RoleBasedNavigationGuard({ children }: { children: React.ReactNode }) {
           topSegment === "notifications";
 
         if (!isInsideApprovedDealerArea) {
-          targetRoute = "/(dealer)/(tabs)";
+          targetRoute = "/(dealer)/portal";
         }
       } else {
         // Default pending/null dealerStatus to the pending approval screen.

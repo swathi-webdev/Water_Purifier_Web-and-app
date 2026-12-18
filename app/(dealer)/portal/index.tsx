@@ -42,6 +42,10 @@ export default function DealerHomeDashboard() {
   const { productList, isLoadingProducts, productsErrorMessage, refreshProducts } =
     useProducts();
 
+  const businessShort =
+    (userProfile?.businessName ?? userProfile?.fullName ?? "Partner")
+      .trim()
+      .split(/\s+/)[0] || "Partner";
   const previewWholesaleProducts = productList.slice(0, 6);
 
   return (
@@ -55,19 +59,15 @@ export default function DealerHomeDashboard() {
             paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
           },
         ]}>
-        {/* Dealer Portal Banner Header */}
         <AnimatedFadeIn>
-        <View style={styles.dealerHeader}>
-          <View style={styles.headerTopRow}>
-            <View style={styles.headerTextCol}>
-              <Text style={styles.portalLabel}>
-                WELCOME, {(userProfile?.fullName ?? "PARTNER").toUpperCase()}
-              </Text>
-              <Text numberOfLines={1} style={styles.businessTitle}>
-                {userProfile?.businessName ?? userProfile?.fullName ?? "Approved Partner"}
-              </Text>
-            </View>
-
+        <View style={styles.headerRow}>
+          <View style={styles.headerTextCol}>
+            <Text style={styles.brandName}>AquaPure</Text>
+            <Text numberOfLines={1} style={styles.brandSubtitle}>
+              Wholesale Supply & Bulk Orders
+            </Text>
+          </View>
+          <View style={styles.headerActions}>
             <Pressable
               onPress={() => router.push("/(dealer)/notifications")}
               style={styles.notifButton}>
@@ -76,6 +76,18 @@ export default function DealerHomeDashboard() {
                 size={21}
                 color={AQUAPURE_COLORS.primary}
               />
+            </Pressable>
+            <Pressable
+              onPress={() => router.push("/(dealer)/portal/business")}
+              style={styles.partnerPill}>
+              <Ionicons
+                name="briefcase"
+                size={15}
+                color={AQUAPURE_COLORS.secondary}
+              />
+              <Text numberOfLines={1} style={styles.partnerPillText}>
+                {businessShort}
+              </Text>
             </Pressable>
           </View>
         </View>
@@ -126,7 +138,7 @@ export default function DealerHomeDashboard() {
         {/* Wholesale Price Highlights */}
         <View style={styles.sectionHeaderRow}>
           <Text style={styles.sectionTitle}>Wholesale Price List</Text>
-          <Pressable onPress={() => router.push("/(dealer)/(tabs)/wholesale")}>
+          <Pressable onPress={() => router.push("/(dealer)/portal/wholesale")}>
             <Text style={styles.seeAllText}>Order Bulk</Text>
           </Pressable>
         </View>
@@ -156,7 +168,7 @@ export default function DealerHomeDashboard() {
           previewWholesaleProducts.map((product) => (
             <Pressable
               key={product.id}
-              onPress={() => router.push("/(dealer)/(tabs)/wholesale")}
+              onPress={() => router.push("/(dealer)/portal/wholesale")}
               style={styles.wholesaleCard}>
               <ProductImage
                 imageUrl={product.imageUrl}
@@ -202,44 +214,59 @@ const styles = StyleSheet.create({
     padding: AQUAPURE_SPACING.lg,
     paddingBottom: AQUAPURE_SPACING.xxl,
   },
-  dealerHeader: {
-    backgroundColor: AQUAPURE_COLORS.secondary,
-    borderRadius: AQUAPURE_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: AQUAPURE_COLORS.border,
-    padding: AQUAPURE_SPACING.lg,
-    marginBottom: AQUAPURE_SPACING.lg,
-    ...AQUAPURE_SHADOW,
-  },
-  headerTopRow: {
+  headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
+    marginBottom: AQUAPURE_SPACING.lg,
   },
   headerTextCol: {
     flex: 1,
     minWidth: 0,
     marginRight: AQUAPURE_SPACING.sm,
   },
-  portalLabel: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: AQUAPURE_COLORS.primary,
-    letterSpacing: 0.6,
-  },
-  businessTitle: {
-    fontSize: 19,
+  brandName: {
+    fontSize: 24,
     fontWeight: "800",
-    color: AQUAPURE_COLORS.text,
-    marginTop: 4,
+    color: AQUAPURE_COLORS.primaryDark,
+  },
+  brandSubtitle: {
+    fontSize: 12,
+    color: AQUAPURE_COLORS.textMuted,
+    marginTop: 2,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
+    flexShrink: 0,
   },
   notifButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: AQUAPURE_COLORS.primaryLight,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: AQUAPURE_COLORS.secondary,
+    borderWidth: 1,
+    borderColor: AQUAPURE_COLORS.border,
     alignItems: "center",
     justifyContent: "center",
+  },
+  partnerPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    maxWidth: 124,
+    backgroundColor: AQUAPURE_COLORS.primaryDark,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: AQUAPURE_RADIUS.full,
+  },
+  partnerPillText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.secondary,
+    flexShrink: 1,
   },
   verifiedRow: {
     flexDirection: "row",

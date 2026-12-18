@@ -364,7 +364,7 @@ export default function DealerBulkOrdersScreen() {
               title="No Bulk Orders Yet"
               message="Browse the Wholesale Catalog to select bulk quantities and place your first dealership order."
               buttonLabel="Open Wholesale Catalog"
-              onPressButton={() => router.push("/(dealer)/(tabs)/wholesale")}
+              onPressButton={() => router.push("/(dealer)/portal/wholesale")}
             />
           }
         />

@@ -88,8 +88,7 @@ export default function CommonSignInScreen() {
     setIsSubmitting(true);
     try {
       await loginUser(email, password, selectedPortal);
-      // RoleBasedNavigationGuard in app/_layout.tsx performs the single redirect
-      // based on verified Firestore role and dealer approval status.
+      // RoleBasedNavigationGuard in app/_layout.tsx performs the single redirect.
     } catch (error) {
       logFirebaseOperationError("UI SignIn", error);
       showSignInError(getFriendlyFirebaseErrorMessage(error));

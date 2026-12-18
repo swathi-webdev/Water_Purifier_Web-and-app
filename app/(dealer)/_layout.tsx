@@ -10,6 +10,10 @@ import React from "react";
 
 import { AQUAPURE_COLORS } from "../../constants/aquapureTheme";
 
+export const unstable_settings = {
+  anchor: "portal",
+};
+
 export default function DealerLayout() {
   return (
     <Stack
@@ -19,7 +23,7 @@ export default function DealerLayout() {
         headerTitleStyle: { fontWeight: "700", color: AQUAPURE_COLORS.secondary },
         contentStyle: { backgroundColor: AQUAPURE_COLORS.background },
       }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="portal" options={{ headerShown: false }} />
       <Stack.Screen
         name="pending"
         options={{ title: "Application Status", headerBackVisible: false }}

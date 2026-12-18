@@ -8,11 +8,9 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   Platform,
   Pressable,
   RefreshControl,
@@ -73,9 +71,6 @@ export default function HomeScreen() {
 
   const [homeSearchText, setHomeSearchText] = useState("");
   const [addedPopupProduct, setAddedPopupProduct] = useState<string | null>(null);
-  const welcomeOpacity = useRef(new Animated.Value(0)).current;
-  const welcomeTranslateY = useRef(new Animated.Value(14)).current;
-  const welcomeScale = useRef(new Animated.Value(0.97)).current;
 
   const customerDisplayName = useMemo(() => {
     const rawFull = (userProfile?.fullName ?? "").trim();
@@ -94,34 +89,7 @@ export default function HomeScreen() {
     return emailPrefix || "Customer";
   }, [userProfile?.fullName, userProfile?.email, currentUser?.displayName, currentUser?.email]);
 
-  const customerInitial = customerDisplayName.charAt(0).toUpperCase() || "A";
   const customerFirstName = customerDisplayName.split(/\s+/)[0] || customerDisplayName;
-
-  useEffect(() => {
-    welcomeOpacity.setValue(0);
-    welcomeTranslateY.setValue(14);
-    welcomeScale.setValue(0.97);
-    Animated.parallel([
-      Animated.timing(welcomeOpacity, {
-        toValue: 1,
-        duration: 460,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.timing(welcomeTranslateY, {
-        toValue: 0,
-        duration: 460,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-      Animated.spring(welcomeScale, {
-        toValue: 1,
-        friction: 8,
-        tension: 60,
-        useNativeDriver: USE_NATIVE_DRIVER,
-      }),
-    ]).start();
-  }, [isAuthenticated, customerDisplayName, welcomeOpacity, welcomeTranslateY, welcomeScale]);
 
   // Build Home shelves from Firestore products; fall back to slicing active items
   // if manually added Firestore products do not yet have featured/popular flags.
@@ -238,50 +206,6 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
-
-        {/* Clean Animated Welcome Card */}
-        <Animated.View
-          style={[
-            styles.welcomeCard,
-            isCompactMobile && styles.welcomeCardCompact,
-            {
-              opacity: welcomeOpacity,
-              transform: [{ translateY: welcomeTranslateY }, { scale: welcomeScale }],
-            },
-          ]}>
-          <View
-            style={[
-              styles.welcomeAvatarCircle,
-              isCompactMobile && styles.welcomeAvatarCompact,
-            ]}>
-            {isAuthenticated ? (
-              <Text style={styles.welcomeAvatarText}>{customerInitial}</Text>
-            ) : (
-              <Ionicons name="water" size={20} color={AQUAPURE_COLORS.primary} />
-            )}
-          </View>
-          <View style={styles.welcomeTextCol}>
-            <Text numberOfLines={1} style={styles.welcomeTitle}>
-              {isAuthenticated
-                ? `Welcome, ${customerDisplayName}!`
-                : "Welcome to AquaPure"}
-            </Text>
-            <Text numberOfLines={1} style={styles.welcomeSubtitle}>
-              {isAuthenticated
-                ? "Track orders & service updates"
-                : "Sign in for orders & warranty"}
-            </Text>
-          </View>
-          <Pressable
-            onPress={() =>
-              router.push(isAuthenticated ? "/(tabs)/orders" : "/(auth)/login")
-            }
-            style={styles.welcomeActionBtn}>
-            <Text style={styles.welcomeActionText}>
-              {isAuthenticated ? "Orders" : "Sign In"}
-            </Text>
-          </Pressable>
-        </Animated.View>
 
         {/* Search Bar */}
         <View style={styles.searchSection}>
@@ -591,67 +515,6 @@ const styles = StyleSheet.create({
   },
   searchSection: {
     marginBottom: AQUAPURE_SPACING.lg,
-  },
-  welcomeCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: AQUAPURE_COLORS.secondary,
-    borderRadius: AQUAPURE_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: AQUAPURE_COLORS.border,
-    padding: AQUAPURE_SPACING.md,
-    marginBottom: AQUAPURE_SPACING.md,
-    gap: AQUAPURE_SPACING.md,
-    ...AQUAPURE_SHADOW,
-  },
-  welcomeCardCompact: {
-    padding: AQUAPURE_SPACING.sm + 2,
-    gap: AQUAPURE_SPACING.sm,
-  },
-  welcomeAvatarCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: AQUAPURE_COLORS.primaryLight,
-    alignItems: "center",
-    justifyContent: "center",
-    flexShrink: 0,
-  },
-  welcomeAvatarCompact: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-  },
-  welcomeAvatarText: {
-    fontSize: 17,
-    fontWeight: "800",
-    color: AQUAPURE_COLORS.primary,
-  },
-  welcomeTextCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  welcomeTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: AQUAPURE_COLORS.text,
-  },
-  welcomeSubtitle: {
-    fontSize: 12,
-    color: AQUAPURE_COLORS.textMuted,
-    marginTop: 2,
-  },
-  welcomeActionBtn: {
-    flexShrink: 0,
-    backgroundColor: AQUAPURE_COLORS.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: AQUAPURE_RADIUS.full,
-  },
-  welcomeActionText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: AQUAPURE_COLORS.secondary,
   },
   bannersList: {
     paddingBottom: AQUAPURE_SPACING.sm,

@@ -64,7 +64,7 @@ export default function DealerPendingScreen() {
             "Approved!",
             "Your dealer account has been approved. Opening Dealer Dashboard."
           );
-          router.replace("/(dealer)/(tabs)");
+          router.replace("/(dealer)/portal");
           return;
         }
         if (updatedProfile.dealerStatus === "rejected") {

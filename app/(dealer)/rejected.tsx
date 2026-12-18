@@ -57,7 +57,7 @@ export default function DealerRejectedScreen() {
     try {
       const updated = await refreshUserProfile();
       if (updated?.dealerStatus === "approved") {
-        router.replace("/(dealer)/(tabs)");
+        router.replace("/(dealer)/portal");
         return;
       }
       if (updated?.dealerStatus === "pending") {
