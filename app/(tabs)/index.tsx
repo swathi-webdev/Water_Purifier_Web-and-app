@@ -21,7 +21,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductCard } from "../../components/aquapure/ProductCard";
 import {
@@ -51,9 +51,17 @@ const USE_NATIVE_DRIVER = Platform.OS !== "web";
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { currentUser, userProfile, isAuthenticated } = useAuth();
   const { addProductToCart } = useCart();
-  const { containerStyle } = useResponsiveLayout();
+  const {
+    isTablet,
+    isCompactMobile,
+    mobileHorizontalPadding,
+    bannerCardWidth,
+    categoryTileWidth,
+    containerStyle,
+  } = useResponsiveLayout();
   const {
     productList,
     isLoadingProducts,
@@ -66,7 +74,8 @@ export default function HomeScreen() {
   const [homeSearchText, setHomeSearchText] = useState("");
   const [addedPopupProduct, setAddedPopupProduct] = useState<string | null>(null);
   const welcomeOpacity = useRef(new Animated.Value(0)).current;
-  const welcomeTranslateY = useRef(new Animated.Value(12)).current;
+  const welcomeTranslateY = useRef(new Animated.Value(14)).current;
+  const welcomeScale = useRef(new Animated.Value(0.97)).current;
 
   const customerDisplayName = useMemo(() => {
     const rawFull = (userProfile?.fullName ?? "").trim();
@@ -86,25 +95,33 @@ export default function HomeScreen() {
   }, [userProfile?.fullName, userProfile?.email, currentUser?.displayName, currentUser?.email]);
 
   const customerInitial = customerDisplayName.charAt(0).toUpperCase() || "A";
+  const customerFirstName = customerDisplayName.split(/\s+/)[0] || customerDisplayName;
 
   useEffect(() => {
     welcomeOpacity.setValue(0);
-    welcomeTranslateY.setValue(12);
+    welcomeTranslateY.setValue(14);
+    welcomeScale.setValue(0.97);
     Animated.parallel([
       Animated.timing(welcomeOpacity, {
         toValue: 1,
-        duration: 420,
+        duration: 460,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(welcomeTranslateY, {
         toValue: 0,
-        duration: 420,
+        duration: 460,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
+      Animated.spring(welcomeScale, {
+        toValue: 1,
+        friction: 8,
+        tension: 60,
+        useNativeDriver: USE_NATIVE_DRIVER,
+      }),
     ]).start();
-  }, [isAuthenticated, customerDisplayName, welcomeOpacity, welcomeTranslateY]);
+  }, [isAuthenticated, customerDisplayName, welcomeOpacity, welcomeTranslateY, welcomeScale]);
 
   // Build Home shelves from Firestore products; fall back to slicing active items
   // if manually added Firestore products do not yet have featured/popular flags.
@@ -162,7 +179,14 @@ export default function HomeScreen() {
             tintColor={AQUAPURE_COLORS.primary}
           />
         }
-        contentContainerStyle={[styles.scrollContent, containerStyle]}>
+        contentContainerStyle={[
+          styles.scrollContent,
+          containerStyle,
+          !isTablet && {
+            paddingHorizontal: mobileHorizontalPadding,
+            paddingBottom: AQUAPURE_SPACING.xl + insets.bottom,
+          },
+        ]}>
         {/* Top Brand Header */}
         <View style={styles.headerRow}>
           <View style={styles.headerTextCol}>
@@ -190,56 +214,62 @@ export default function HomeScreen() {
               onPress={() =>
                 router.push(isAuthenticated ? "/(tabs)/profile" : "/(auth)/login")
               }
-              style={styles.signInPill}>
+              style={[
+                styles.signInPill,
+                isAuthenticated && styles.signedInHeaderPill,
+              ]}>
               <Ionicons
-                name="person-circle-outline"
+                name={isAuthenticated ? "person-circle" : "person-circle-outline"}
                 size={18}
-                color={AQUAPURE_COLORS.primary}
+                color={
+                  isAuthenticated
+                    ? AQUAPURE_COLORS.secondary
+                    : AQUAPURE_COLORS.primary
+                }
               />
-              <Text style={styles.signInPillText}>
-                {isAuthenticated ? "Account" : "Sign In"}
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.signInPillText,
+                  isAuthenticated && styles.signedInHeaderPillText,
+                ]}>
+                {isAuthenticated ? customerFirstName : "Sign In"}
               </Text>
             </Pressable>
           </View>
         </View>
 
-        {/* Animated Customer Welcome Banner */}
+        {/* Clean Animated Welcome Card */}
         <Animated.View
           style={[
             styles.welcomeCard,
+            isCompactMobile && styles.welcomeCardCompact,
             {
               opacity: welcomeOpacity,
-              transform: [{ translateY: welcomeTranslateY }],
+              transform: [{ translateY: welcomeTranslateY }, { scale: welcomeScale }],
             },
           ]}>
-          <View style={styles.welcomeDecorOrb} />
-          <View style={styles.welcomeAvatarCircle}>
+          <View
+            style={[
+              styles.welcomeAvatarCircle,
+              isCompactMobile && styles.welcomeAvatarCompact,
+            ]}>
             {isAuthenticated ? (
               <Text style={styles.welcomeAvatarText}>{customerInitial}</Text>
             ) : (
-              <Ionicons name="water" size={22} color={AQUAPURE_COLORS.primary} />
+              <Ionicons name="water" size={20} color={AQUAPURE_COLORS.primary} />
             )}
           </View>
           <View style={styles.welcomeTextCol}>
-            <View style={styles.welcomeTagRow}>
-              <Ionicons
-                name="sparkles"
-                size={12}
-                color={AQUAPURE_COLORS.primaryLight}
-              />
-              <Text style={styles.welcomeTagText}>
-                {isAuthenticated ? "VERIFIED CUSTOMER" : "WELCOME TO AQUAPURE"}
-              </Text>
-            </View>
             <Text numberOfLines={1} style={styles.welcomeTitle}>
               {isAuthenticated
-                ? `Hello, ${customerDisplayName}!`
-                : "Pure Water for Your Home"}
+                ? `Welcome, ${customerDisplayName}!`
+                : "Welcome to AquaPure"}
             </Text>
             <Text numberOfLines={1} style={styles.welcomeSubtitle}>
               {isAuthenticated
-                ? "Explore RO & UV purifiers, filters, and service plans"
-                : "Sign in to track orders, saved addresses & warranty"}
+                ? "Track orders & service updates"
+                : "Sign in for orders & warranty"}
             </Text>
           </View>
           <Pressable
@@ -262,7 +292,7 @@ export default function HomeScreen() {
           />
         </View>
 
-        {/* Promotional Banners */}
+        {/* Promotional Highlights */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -271,18 +301,23 @@ export default function HomeScreen() {
             <Pressable
               key={banner.id}
               onPress={() => navigateToCategories(banner.targetCategory)}
-              style={[styles.bannerCard, { backgroundColor: banner.backgroundColor }]}>
+              style={[styles.bannerCard, { width: bannerCardWidth }]}>
+              <View style={styles.bannerAccentStrip} />
               <View style={styles.bannerBadge}>
                 <Text style={styles.bannerBadgeText}>{banner.badgeText}</Text>
               </View>
-              <Text style={styles.bannerTitle}>{banner.title}</Text>
-              <Text style={styles.bannerSubtitle}>{banner.subtitle}</Text>
+              <Text numberOfLines={1} style={styles.bannerTitle}>
+                {banner.title}
+              </Text>
+              <Text numberOfLines={1} style={styles.bannerSubtitle}>
+                {banner.subtitle}
+              </Text>
               <View style={styles.bannerCtaRow}>
-                <Text style={styles.bannerCtaText}>Explore Collection</Text>
+                <Text style={styles.bannerCtaText}>Shop Now</Text>
                 <Ionicons
                   name="arrow-forward"
-                  size={15}
-                  color={AQUAPURE_COLORS.secondary}
+                  size={14}
+                  color={AQUAPURE_COLORS.primary}
                 />
               </View>
             </Pressable>
@@ -304,7 +339,7 @@ export default function HomeScreen() {
               <Pressable
                 key={category.id}
                 onPress={() => navigateToCategories(category.name)}
-                style={styles.categoryTile}>
+                style={[styles.categoryTile, { width: categoryTileWidth }]}>
                 <View
                   style={[
                     styles.categoryIconCircle,
@@ -328,17 +363,28 @@ export default function HomeScreen() {
         <AnimatedFadeIn delay={90}>
         <Pressable
           onPress={() => router.push("/service-booking")}
-          style={styles.serviceShortcutCard}>
-          <View style={styles.serviceIconBox}>
-            <Ionicons name="build-outline" size={26} color={AQUAPURE_COLORS.secondary} />
+          style={[
+            styles.serviceShortcutCard,
+            !isTablet && styles.serviceShortcutCardMobile,
+          ]}>
+          <View style={styles.serviceCardTopRow}>
+            <View style={styles.serviceIconBox}>
+              <Ionicons name="build-outline" size={24} color={AQUAPURE_COLORS.secondary} />
+            </View>
+            <View style={styles.serviceTextCol}>
+              <Text numberOfLines={1} style={styles.serviceTitle}>
+                Book Purifier Service
+              </Text>
+              <Text numberOfLines={1} style={styles.serviceSubtitle}>
+                Installation, filter change &amp; repair
+              </Text>
+            </View>
           </View>
-          <View style={styles.serviceTextCol}>
-            <Text style={styles.serviceTitle}>Book Service — Installation &amp; Repair</Text>
-            <Text style={styles.serviceSubtitle}>
-              Select your purchased purifier &amp; schedule a technician visit.
-            </Text>
-          </View>
-          <View style={styles.bookServiceBadge}>
+          <View
+            style={[
+              styles.bookServiceBadge,
+              !isTablet && styles.bookServiceBadgeMobile,
+            ]}>
             <Text style={styles.bookServiceBadgeText}>Book Service</Text>
           </View>
         </Pressable>
@@ -386,7 +432,10 @@ export default function HomeScreen() {
                 actionLabel="See All"
                 onPressAction={() => navigateToCategories()}
               />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalProductsRow}>
                 {featuredProducts.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -405,7 +454,10 @@ export default function HomeScreen() {
                 actionLabel="See All"
                 onPressAction={() => navigateToCategories()}
               />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalProductsRow}>
                 {popularProducts.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -424,7 +476,10 @@ export default function HomeScreen() {
                 actionLabel="See All"
                 onPressAction={() => navigateToCategories()}
               />
-              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.horizontalProductsRow}>
                 {recentlyAddedProducts.map((product) => (
                   <ProductCard
                     key={product.id}
@@ -468,11 +523,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
     marginBottom: AQUAPURE_SPACING.md,
   },
   headerTextCol: {
     flex: 1,
-    marginRight: AQUAPURE_SPACING.sm,
+    minWidth: 0,
+    marginRight: AQUAPURE_SPACING.xs,
   },
   brandName: {
     fontSize: 24,
@@ -486,6 +543,7 @@ const styles = StyleSheet.create({
   },
   headerActions: {
     flexDirection: "row",
+    flexShrink: 0,
     alignItems: "center",
     gap: AQUAPURE_SPACING.sm,
   },
@@ -512,15 +570,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
+    maxWidth: 132,
     backgroundColor: AQUAPURE_COLORS.primaryLight,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: AQUAPURE_RADIUS.full,
   },
+  signedInHeaderPill: {
+    backgroundColor: AQUAPURE_COLORS.primary,
+  },
   signInPillText: {
     fontSize: 13,
     fontWeight: "600",
     color: AQUAPURE_COLORS.primary,
+    flexShrink: 1,
+  },
+  signedInHeaderPillText: {
+    color: AQUAPURE_COLORS.secondary,
+    fontWeight: "700",
   },
   searchSection: {
     marginBottom: AQUAPURE_SPACING.lg,
@@ -528,131 +595,142 @@ const styles = StyleSheet.create({
   welcomeCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: AQUAPURE_COLORS.primaryDark,
+    backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.lg,
+    borderWidth: 1,
+    borderColor: AQUAPURE_COLORS.border,
     padding: AQUAPURE_SPACING.md,
     marginBottom: AQUAPURE_SPACING.md,
-    overflow: "hidden",
     gap: AQUAPURE_SPACING.md,
     ...AQUAPURE_SHADOW,
   },
-  welcomeDecorOrb: {
-    position: "absolute",
-    right: -28,
-    top: -32,
-    width: 110,
-    height: 110,
-    borderRadius: 55,
-    backgroundColor: "rgba(255,255,255,0.09)",
+  welcomeCardCompact: {
+    padding: AQUAPURE_SPACING.sm + 2,
+    gap: AQUAPURE_SPACING.sm,
   },
   welcomeAvatarCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: AQUAPURE_COLORS.secondary,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: AQUAPURE_COLORS.primaryLight,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
+  },
+  welcomeAvatarCompact: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
   },
   welcomeAvatarText: {
-    fontSize: 19,
+    fontSize: 17,
     fontWeight: "800",
     color: AQUAPURE_COLORS.primary,
   },
   welcomeTextCol: {
     flex: 1,
-  },
-  welcomeTagRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 2,
-  },
-  welcomeTagText: {
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    color: AQUAPURE_COLORS.primaryLight,
+    minWidth: 0,
   },
   welcomeTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: AQUAPURE_COLORS.secondary,
+    fontSize: 15,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.text,
   },
   welcomeSubtitle: {
-    fontSize: 11,
-    color: AQUAPURE_COLORS.primaryLight,
+    fontSize: 12,
+    color: AQUAPURE_COLORS.textMuted,
     marginTop: 2,
   },
   welcomeActionBtn: {
-    backgroundColor: AQUAPURE_COLORS.secondary,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    flexShrink: 0,
+    backgroundColor: AQUAPURE_COLORS.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: AQUAPURE_RADIUS.full,
   },
   welcomeActionText: {
     fontSize: 12,
     fontWeight: "700",
-    color: AQUAPURE_COLORS.primaryDark,
+    color: AQUAPURE_COLORS.secondary,
   },
   bannersList: {
     paddingBottom: AQUAPURE_SPACING.sm,
+    paddingRight: AQUAPURE_SPACING.xs,
     gap: AQUAPURE_SPACING.md,
   },
   bannerCard: {
     width: 288,
+    backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.lg,
-    padding: AQUAPURE_SPACING.lg,
-    marginRight: AQUAPURE_SPACING.md,
+    borderWidth: 1,
+    borderColor: AQUAPURE_COLORS.border,
+    padding: AQUAPURE_SPACING.md + 2,
+    overflow: "hidden",
+    ...AQUAPURE_SHADOW,
+  },
+  bannerAccentStrip: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 4,
+    backgroundColor: AQUAPURE_COLORS.primary,
   },
   bannerBadge: {
     alignSelf: "flex-start",
-    backgroundColor: "rgba(255,255,255,0.22)",
+    backgroundColor: AQUAPURE_COLORS.primaryLight,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderRadius: AQUAPURE_RADIUS.full,
     marginBottom: AQUAPURE_SPACING.sm,
   },
   bannerBadgeText: {
-    color: AQUAPURE_COLORS.secondary,
+    color: AQUAPURE_COLORS.primaryDark,
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.4,
   },
   bannerTitle: {
-    color: AQUAPURE_COLORS.secondary,
-    fontSize: 18,
+    color: AQUAPURE_COLORS.text,
+    fontSize: 16,
     fontWeight: "700",
   },
   bannerSubtitle: {
-    color: AQUAPURE_COLORS.primaryLight,
+    color: AQUAPURE_COLORS.textMuted,
     fontSize: 12,
-    marginTop: 6,
-    lineHeight: 17,
+    marginTop: 4,
   },
   bannerCtaRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     marginTop: AQUAPURE_SPACING.md,
   },
   bannerCtaText: {
-    color: AQUAPURE_COLORS.secondary,
+    color: AQUAPURE_COLORS.primary,
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "700",
   },
   sectionBlock: {
     marginTop: AQUAPURE_SPACING.xl,
   },
+  horizontalProductsRow: {
+    alignItems: "stretch",
+    paddingBottom: 4,
+  },
   categoriesScroll: {
-    gap: AQUAPURE_SPACING.md,
+    gap: AQUAPURE_SPACING.sm + 2,
+    paddingRight: AQUAPURE_SPACING.xs,
   },
   categoryTile: {
     width: 84,
+    minHeight: 100,
     backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.md,
     paddingVertical: AQUAPURE_SPACING.md,
     paddingHorizontal: AQUAPURE_SPACING.xs,
     alignItems: "center",
+    justifyContent: "flex-start",
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
   },
@@ -669,29 +747,44 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: AQUAPURE_COLORS.text,
     textAlign: "center",
+    lineHeight: 14,
   },
   serviceShortcutCard: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
     backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.lg,
     padding: AQUAPURE_SPACING.md,
     marginTop: AQUAPURE_SPACING.xl,
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.primaryLight,
+    gap: AQUAPURE_SPACING.sm,
     ...AQUAPURE_SHADOW,
   },
+  serviceShortcutCardMobile: {
+    flexDirection: "column",
+    alignItems: "stretch",
+  },
+  serviceCardTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+  },
   serviceIconBox: {
-    width: 48,
-    height: 48,
+    width: 46,
+    height: 46,
     borderRadius: AQUAPURE_RADIUS.md,
     backgroundColor: AQUAPURE_COLORS.accent,
     alignItems: "center",
     justifyContent: "center",
     marginRight: AQUAPURE_SPACING.md,
+    flexShrink: 0,
   },
   serviceTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   serviceTitle: {
     fontSize: 14,
@@ -705,11 +798,17 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   bookServiceBadge: {
+    flexShrink: 0,
     backgroundColor: AQUAPURE_COLORS.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: AQUAPURE_RADIUS.full,
-    marginLeft: AQUAPURE_SPACING.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bookServiceBadgeMobile: {
+    alignSelf: "flex-end",
+    marginTop: 2,
   },
   bookServiceBadgeText: {
     color: AQUAPURE_COLORS.secondary,

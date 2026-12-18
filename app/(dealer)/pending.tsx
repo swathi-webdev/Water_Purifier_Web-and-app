@@ -7,7 +7,7 @@
 
 import { Ionicons } from "@expo/vector-icons";
 import { useRootNavigationState, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -37,6 +37,8 @@ import { getFriendlyFirebaseErrorMessage } from "../../services/firebaseErrorHel
 
 export default function DealerPendingScreen() {
   const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const rootNavigationState = useRootNavigationState();
   const { authContainerStyle } = useResponsiveLayout();
   const { userProfile, refreshUserProfile, logoutUser } = useAuth();
@@ -48,9 +50,9 @@ export default function DealerPendingScreen() {
     if (!rootNavigationState?.key) return;
     if (userProfile && userProfile.role !== "dealer") {
       const route = getDashboardRouteForProfile(userProfile);
-      router.replace(route as never);
+      routerRef.current.replace(route as never);
     }
-  }, [rootNavigationState?.key, userProfile, router]);
+  }, [rootNavigationState?.key, userProfile?.role, userProfile?.dealerStatus]);
 
   async function handleCheckApprovalStatus() {
     setIsRefreshing(true);

@@ -18,7 +18,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AnimatedButton,
@@ -36,8 +36,10 @@ import { getFriendlyFirebaseErrorMessage } from "../../services/firebaseErrorHel
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { userProfile, isAuthenticated, isAuthLoading, logoutUser } = useAuth();
-  const { narrowContainerStyle } = useResponsiveLayout();
+  const { isTablet, isCompactMobile, mobileHorizontalPadding, narrowContainerStyle } =
+    useResponsiveLayout();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function performLogout() {
@@ -82,11 +84,19 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, narrowContainerStyle]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          narrowContainerStyle,
+          !isTablet && {
+            paddingHorizontal: mobileHorizontalPadding,
+            paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+          },
+        ]}>
         <AnimatedFadeIn>
         <Text style={styles.screenTitle}>My Profile</Text>
 
-        <View style={styles.profileCard}>
+        <View style={[styles.profileCard, isCompactMobile && styles.profileCardCompact]}>
           <View style={styles.avatarCircle}>
             <Ionicons name="person" size={32} color={AQUAPURE_COLORS.secondary} />
           </View>
@@ -154,17 +164,8 @@ export default function ProfileScreen() {
                 : "Add or update your saved delivery address"
             }
             onPress={() => router.push("/edit-profile")}
-            isLast={isAuthenticated}
+            isLast
           />
-          {!isAuthenticated ? (
-            <ProfileMenuItem
-              iconName="briefcase-outline"
-              title="Apply as Dealer"
-              subtitle="Submit dealership details for wholesale access"
-              onPress={() => router.push("/(auth)/dealer-apply")}
-              isLast
-            />
-          ) : null}
         </View>
 
         {isAuthenticated ? (
@@ -253,7 +254,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
     marginBottom: AQUAPURE_SPACING.lg,
+    gap: AQUAPURE_SPACING.sm,
     ...AQUAPURE_SHADOW,
+  },
+  profileCardCompact: {
+    padding: AQUAPURE_SPACING.md,
   },
   avatarCircle: {
     width: 56,
@@ -262,10 +267,12 @@ const styles = StyleSheet.create({
     backgroundColor: AQUAPURE_COLORS.primary,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: AQUAPURE_SPACING.md,
+    marginRight: AQUAPURE_SPACING.xs,
+    flexShrink: 0,
   },
   profileInfo: {
     flex: 1,
+    minWidth: 0,
   },
   customerName: {
     fontSize: 16,
@@ -325,6 +332,7 @@ const styles = StyleSheet.create({
     borderBottomColor: AQUAPURE_COLORS.border,
   },
   menuIconWrap: {
+    flexShrink: 0,
     width: 38,
     height: 38,
     borderRadius: 19,
@@ -335,6 +343,7 @@ const styles = StyleSheet.create({
   },
   menuTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   menuTitle: {
     fontSize: 14,
@@ -362,11 +371,6 @@ const styles = StyleSheet.create({
     color: AQUAPURE_COLORS.danger,
   },
   createAccountButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: AQUAPURE_COLORS.primary,
-    borderRadius: AQUAPURE_RADIUS.md,
-    paddingVertical: 14,
     marginTop: AQUAPURE_SPACING.xl,
   },
   createAccountText: {

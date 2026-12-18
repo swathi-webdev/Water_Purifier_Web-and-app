@@ -27,6 +27,7 @@ import { ensureFirebaseConfigured, logFirebaseOperationError } from "./authServi
 import { clearUserCartInFirestore } from "./cartService";
 import { auth, db } from "./firebaseConfig";
 import { createUserNotificationInFirestore } from "./notificationService";
+import { sanitizeProductImageUrl } from "../utils/productImageUrl";
 
 export type OrderStatus =
   | "Pending"
@@ -167,7 +168,7 @@ function mapFirestoreOrder(
       unitPrice,
       quantity,
       lineTotal: Number(item.lineTotal ?? unitPrice * quantity),
-      imageUrl: String(item.imageUrl ?? ""),
+      imageUrl: sanitizeProductImageUrl(item.imageUrl),
       imageKey,
     };
   });

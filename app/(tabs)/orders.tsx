@@ -17,7 +17,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AnimatedFadeIn,
@@ -72,8 +72,10 @@ const ORDER_STATUS_STYLES: Record<
 
 export default function OrdersScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { currentUser, isAuthenticated } = useAuth();
-  const { containerStyle, narrowContainerStyle } = useResponsiveLayout();
+  const { isTablet, mobileHorizontalPadding, containerStyle, narrowContainerStyle } =
+    useResponsiveLayout();
 
   const [orderList, setOrderList] = useState<CustomerOrder[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(false);
@@ -157,7 +159,12 @@ export default function OrdersScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <View style={[styles.headerBlock, containerStyle]}>
+      <View
+        style={[
+          styles.headerBlock,
+          containerStyle,
+          !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+        ]}>
         <Text style={styles.screenTitle}>My Orders</Text>
         <Text style={styles.subtitleText}>
           Tap any order to view full details and tracking status
@@ -185,7 +192,14 @@ export default function OrdersScreen() {
           keyExtractor={(item) => item.id}
           refreshing={isLoadingOrders}
           onRefresh={loadCustomerOrders}
-          contentContainerStyle={[styles.listContent, containerStyle]}
+          contentContainerStyle={[
+            styles.listContent,
+            containerStyle,
+            !isTablet && {
+              paddingHorizontal: mobileHorizontalPadding,
+              paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+            },
+          ]}
           renderItem={({ item, index }) => {
             const badgeStyle = ORDER_STATUS_STYLES[item.status];
             const firstItemName =
@@ -315,15 +329,19 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
   },
   orderNumber: {
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: "700",
     color: AQUAPURE_COLORS.primary,
   },
   statusBadge: {
+    flexShrink: 0,
     paddingHorizontal: AQUAPURE_SPACING.sm,
     paddingVertical: 4,
     borderRadius: AQUAPURE_RADIUS.full,
@@ -350,8 +368,10 @@ const styles = StyleSheet.create({
   },
   bottomRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginTop: AQUAPURE_SPACING.md,
     paddingTop: AQUAPURE_SPACING.sm,
     borderTopWidth: 1,

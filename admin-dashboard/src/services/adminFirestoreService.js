@@ -16,6 +16,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   query,
@@ -280,7 +281,7 @@ function mapAdminProductDoc(p) {
       d.wholesalePrice ?? Math.round(Number(d.price ?? 0) * 0.75)
     ),
     stock: Number(d.stock ?? 0),
-    imageUrl: String(d.imageUrl ?? ""),
+    imageUrl: String(d.imageUrl ?? d.image ?? d.photoUrl ?? ""),
     warranty: String(d.warranty ?? "1 Year Standard Warranty"),
     isActive: d.isActive !== false,
   };
@@ -291,6 +292,18 @@ export async function fetchAllProductsForAdmin() {
   return snap.docs.map(mapAdminProductDoc);
 }
 
+function normalizeAdminImageUrl(rawUrl) {
+  let url = String(rawUrl ?? "").trim().replace(/^["']|["']$/g, "");
+  if (!url) return "";
+  if (url.startsWith("//")) url = `https:${url}`;
+  else if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(url) && !url.startsWith("data:")) {
+    if (url.startsWith("res.cloudinary.com/") || url.startsWith("www.")) {
+      url = `https://${url}`;
+    }
+  }
+  return url;
+}
+
 export async function saveProductForAdmin(productInput, existingId, adminEmail) {
   const payload = {
     name: productInput.name.trim(),
@@ -299,7 +312,7 @@ export async function saveProductForAdmin(productInput, existingId, adminEmail) 
     price: Number(productInput.price),
     wholesalePrice: Number(productInput.wholesalePrice),
     stock: Number(productInput.stock),
-    imageUrl: productInput.imageUrl.trim(),
+    imageUrl: normalizeAdminImageUrl(productInput.imageUrl),
     warranty: productInput.warranty.trim() || "1 Year Standard Warranty",
     isActive: Boolean(productInput.isActive),
     updatedAt: serverTimestamp(),
@@ -318,6 +331,9 @@ export async function saveProductForAdmin(productInput, existingId, adminEmail) 
 
   const created = await addDoc(collection(db, "products"), {
     ...payload,
+    isFeatured: true,
+    isPopular: true,
+    isRecentlyAdded: true,
     createdAt: serverTimestamp(),
   });
   await recordAdminActivityLog({
@@ -821,7 +837,20 @@ export async function updateServiceRequestForAdmin({
   adminRemarks,
   adminEmail,
 }) {
-  await updateDoc(doc(db, "services", serviceId), {
+  const serviceRef = doc(db, "services", serviceId);
+  const currentSnap = await getDoc(serviceRef);
+  if (currentSnap.exists()) {
+    const currentData = currentSnap.data();
+    const existingStatus = String(currentData.status ?? "").trim();
+    const existingTech = String(currentData.assignedTechnician ?? "").trim();
+    if (existingStatus === "Assigned" || existingTech.length > 0) {
+      throw new Error(
+        `Service request ${requestNumber} is already assigned and cannot be edited.`
+      );
+    }
+  }
+
+  await updateDoc(serviceRef, {
     status,
     assignedTechnician: assignedTechnician.trim(),
     adminRemarks: adminRemarks.trim(),

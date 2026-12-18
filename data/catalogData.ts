@@ -96,7 +96,7 @@ export const PRODUCT_CATEGORIES: CategoryItem[] = [
     name: "UV Water Purifiers",
     shortLabel: "UV Purifiers",
     iconName: "sunny-outline",
-    tintColor: "#0284C7",
+    tintColor: "#18A6A6",
     description: "UV + UF disinfection for low-TDS municipal water",
   },
   {
@@ -112,7 +112,7 @@ export const PRODUCT_CATEGORIES: CategoryItem[] = [
     name: "Water Pumps",
     shortLabel: "Water Pumps",
     iconName: "speedometer-outline",
-    tintColor: "#2563EB",
+    tintColor: "#087E8B",
     description: "High-pressure RO booster pumps and commercial feed pumps",
   },
   {
@@ -128,7 +128,7 @@ export const PRODUCT_CATEGORIES: CategoryItem[] = [
     name: "Filter Cartridges",
     shortLabel: "Cartridges",
     iconName: "funnel-outline",
-    tintColor: "#0369A1",
+    tintColor: "#18A6A6",
     description: "Sediment, pre-carbon, post-carbon, alkaline & mineral filters",
   },
   {
@@ -144,26 +144,26 @@ export const PRODUCT_CATEGORIES: CategoryItem[] = [
 export const PROMOTIONAL_BANNERS: PromotionalBanner[] = [
   {
     id: "banner-1",
-    title: "Monsoon Pure Water Offer",
-    subtitle: "Free installation + 1-year pre-filter kit on all AquaPure RO systems.",
-    badgeText: "SAVE UP TO 20%",
+    title: "RO Purifier Offer",
+    subtitle: "Free installation + pre-filter kit",
+    badgeText: "SAVE 20%",
     backgroundColor: "#087E8B",
     targetCategory: "RO Water Purifiers",
   },
   {
     id: "banner-2",
-    title: "Annual Maintenance & Filter Kits",
-    subtitle: "Keep TDS balanced with genuine AquaPure cartridges & RO membranes.",
-    badgeText: "GENUINE SPARES",
+    title: "Genuine Filter Kits",
+    subtitle: "Cartridges & membranes for pure water",
+    badgeText: "ORIGINAL SPARES",
     backgroundColor: "#0F766E",
     targetCategory: "Filter Cartridges",
   },
   {
     id: "banner-3",
-    title: "Office & Commercial Dispensers",
-    subtitle: "Hot, cold & normal stainless steel dispensers ready for fast dispatch.",
-    badgeText: "COMMERCIAL GRADE",
-    backgroundColor: "#0284C7",
+    title: "Steel Water Dispensers",
+    subtitle: "Hot, cold & normal models ready to ship",
+    badgeText: "HOME & OFFICE",
+    backgroundColor: "#087E8B",
     targetCategory: "Water Dispensers",
   },
 ];

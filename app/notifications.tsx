@@ -18,7 +18,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AnimatedFadeIn,
@@ -54,7 +54,9 @@ const NOTIFICATION_ICONS: Record<
 
 export default function NotificationsScreen() {
   const router = useRouter();
-  const { narrowContainerStyle } = useResponsiveLayout();
+  const insets = useSafeAreaInsets();
+  const { isTablet, mobileHorizontalPadding, narrowContainerStyle } =
+    useResponsiveLayout();
   const { currentUser, isAuthenticated } = useAuth();
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -158,7 +160,14 @@ export default function NotificationsScreen() {
           keyExtractor={(item) => item.id}
           refreshing={isLoadingNotifications}
           onRefresh={loadNotifications}
-          contentContainerStyle={[styles.listContent, narrowContainerStyle]}
+          contentContainerStyle={[
+            styles.listContent,
+            narrowContainerStyle,
+            !isTablet && {
+              paddingHorizontal: mobileHorizontalPadding,
+              paddingBottom: AQUAPURE_SPACING.xl + insets.bottom,
+            },
+          ]}
           renderItem={({ item, index }) => (
             <AnimatedFadeIn delay={Math.min(index, 8) * 35}>
             <AnimatedPressable
@@ -240,6 +249,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F7FCFC",
   },
   iconCircle: {
+    flexShrink: 0,
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -250,19 +260,24 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
+    minWidth: 0,
   },
   topRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 4,
-    gap: AQUAPURE_SPACING.sm,
+    gap: 4,
   },
   typeLabel: {
+    flexShrink: 1,
     fontSize: 11,
     fontWeight: "700",
     color: AQUAPURE_COLORS.accent,
   },
   timeText: {
+    flexShrink: 0,
     fontSize: 11,
     color: AQUAPURE_COLORS.textLight,
   },

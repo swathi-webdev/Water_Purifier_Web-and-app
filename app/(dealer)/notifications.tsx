@@ -17,7 +17,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AnimatedFadeIn,
@@ -41,8 +41,10 @@ import {
 } from "../../services/notificationService";
 
 export default function DealerNotificationsScreen() {
+  const insets = useSafeAreaInsets();
   const { currentUser } = useAuth();
-  const { narrowContainerStyle } = useResponsiveLayout();
+  const { isTablet, mobileHorizontalPadding, narrowContainerStyle } =
+    useResponsiveLayout();
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -127,7 +129,14 @@ export default function DealerNotificationsScreen() {
         </View>
       ) : (
         <FlatList
-          contentContainerStyle={[styles.content, narrowContainerStyle]}
+          contentContainerStyle={[
+            styles.content,
+            narrowContainerStyle,
+            !isTablet && {
+              paddingHorizontal: mobileHorizontalPadding,
+              paddingBottom: AQUAPURE_SPACING.xl + insets.bottom,
+            },
+          ]}
           data={notifications}
           keyExtractor={(item) => item.id}
           refreshing={isLoading}
@@ -204,6 +213,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F5FAFB",
   },
   iconCircle: {
+    flexShrink: 0,
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -214,20 +224,23 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
+    minWidth: 0,
   },
   topRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: AQUAPURE_SPACING.sm,
+    gap: 4,
   },
   title: {
-    flex: 1,
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: "700",
     color: AQUAPURE_COLORS.text,
   },
   time: {
+    flexShrink: 0,
     fontSize: 11,
     color: AQUAPURE_COLORS.textLight,
   },

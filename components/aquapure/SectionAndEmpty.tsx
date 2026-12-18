@@ -75,14 +75,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
     marginBottom: AQUAPURE_SPACING.md,
   },
   sectionTitle: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 18,
     fontWeight: "700",
     color: AQUAPURE_COLORS.text,
   },
   actionText: {
+    flexShrink: 0,
     fontSize: 13,
     fontWeight: "600",
     color: AQUAPURE_COLORS.primary,

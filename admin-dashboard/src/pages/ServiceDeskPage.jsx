@@ -5,7 +5,7 @@
  * and record service remarks stored in Cloud Firestore `services`.
  */
 
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, Lock, XCircle } from "lucide-react";
 import React, { useEffect, useState } from "react";
 
 import AdminPopupModal from "../components/AdminPopupModal";
@@ -86,6 +86,21 @@ export function ServiceDeskPage() {
   }
 
   async function handleSaveServiceUpdate(req, overrideStatus) {
+    const isAssignedLocked =
+      req.status === "Assigned" ||
+      Boolean(req.assignedTechnician && req.assignedTechnician.trim().length > 0);
+    if (isAssignedLocked) {
+      const lockedMsg = `${req.requestNumber} is already assigned and locked from further edits.`;
+      setErrorMessage(lockedMsg);
+      setPopupModal({
+        visible: true,
+        title: "Editing Locked",
+        message: lockedMsg,
+        variant: "info",
+      });
+      return;
+    }
+
     const draft = drafts[req.id] ?? {
       status: req.status,
       assignedTechnician: req.assignedTechnician,
@@ -174,6 +189,12 @@ export function ServiceDeskPage() {
               assignedTechnician: req.assignedTechnician,
               adminRemarks: req.adminRemarks,
             };
+            const isAssignedLocked =
+              req.status === "Assigned" ||
+              Boolean(
+                req.assignedTechnician &&
+                  req.assignedTechnician.trim().length > 0
+              );
 
             return (
               <div
@@ -181,7 +202,7 @@ export function ServiceDeskPage() {
                 className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-xs font-bold text-primary">
                         {req.requestNumber}
                       </span>
@@ -192,6 +213,12 @@ export function ServiceDeskPage() {
                         }`}>
                         {req.status}
                       </span>
+                      {isAssignedLocked ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 text-gray-600">
+                          <Lock size={11} />
+                          <span>Locked (Assigned)</span>
+                        </span>
+                      ) : null}
                     </div>
                     <h3 className="text-base font-bold text-gray-800 mt-0.5">
                       {req.serviceType} — {req.purifierModel}
@@ -211,17 +238,25 @@ export function ServiceDeskPage() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={savingId === req.id || req.status === "Approved"}
+                      disabled={
+                        isAssignedLocked ||
+                        savingId === req.id ||
+                        req.status === "Approved"
+                      }
                       onClick={() => handleSaveServiceUpdate(req, "Approved")}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary-hover disabled:opacity-50 cursor-pointer">
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary-hover disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer">
                       <CheckCircle size={14} />
                       <span>Approve</span>
                     </button>
                     <button
                       type="button"
-                      disabled={savingId === req.id || req.status === "Rejected"}
+                      disabled={
+                        isAssignedLocked ||
+                        savingId === req.id ||
+                        req.status === "Rejected"
+                      }
                       onClick={() => handleSaveServiceUpdate(req, "Rejected")}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold disabled:opacity-50">
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold disabled:opacity-50 disabled:cursor-not-allowed">
                       <XCircle size={14} />
                       <span>Reject</span>
                     </button>
@@ -235,10 +270,11 @@ export function ServiceDeskPage() {
                     </label>
                     <select
                       value={draft.status}
+                      disabled={isAssignedLocked}
                       onChange={(e) =>
                         updateDraft(req.id, "status", e.target.value)
                       }
-                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-[#F5F8FA] text-xs font-semibold">
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-[#F5F8FA] text-xs font-semibold disabled:opacity-60 disabled:cursor-not-allowed">
                       {SERVICE_STATUSES.map((st) => (
                         <option key={st} value={st}>
                           {st}
@@ -254,6 +290,8 @@ export function ServiceDeskPage() {
                     <input
                       type="text"
                       value={draft.assignedTechnician}
+                      disabled={isAssignedLocked}
+                      readOnly={isAssignedLocked}
                       onChange={(e) =>
                         updateDraft(
                           req.id,
@@ -262,7 +300,7 @@ export function ServiceDeskPage() {
                         )
                       }
                       placeholder="Technician name"
-                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-[#F5F8FA] text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-[#F5F8FA] text-xs disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
 
@@ -273,21 +311,30 @@ export function ServiceDeskPage() {
                     <input
                       type="text"
                       value={draft.adminRemarks}
+                      disabled={isAssignedLocked}
+                      readOnly={isAssignedLocked}
                       onChange={(e) =>
                         updateDraft(req.id, "adminRemarks", e.target.value)
                       }
                       placeholder="Visit notes or resolution..."
-                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-[#F5F8FA] text-xs"
+                      className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-[#F5F8FA] text-xs disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={savingId === req.id}
-                    onClick={() => handleSaveServiceUpdate(req)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary-hover disabled:opacity-60 cursor-pointer">
-                    {savingId === req.id ? "Saving..." : "Save & Notify"}
-                  </button>
+                  {isAssignedLocked ? (
+                    <div className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-gray-100 px-3.5 py-2 text-xs font-bold text-gray-500">
+                      <Lock size={13} />
+                      <span>Assigned (Locked)</span>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={savingId === req.id}
+                      onClick={() => handleSaveServiceUpdate(req)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary-hover disabled:opacity-60 cursor-pointer">
+                      {savingId === req.id ? "Saving..." : "Save & Notify"}
+                    </button>
+                  )}
                 </div>
               </div>
             );

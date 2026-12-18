@@ -33,6 +33,7 @@ import {
   firebaseConfigError,
   isFirebaseConfigured,
 } from "./firebaseConfig";
+import { pickFirstValidImageUrl } from "../utils/productImageUrl";
 import {
   buildFirestoreRestHeaders,
   convertRestDocumentToRecord,
@@ -107,14 +108,25 @@ export function normalizeFirestoreProduct(
     stock: Number.isNaN(Number(productData.stock))
       ? 0
       : Number(productData.stock ?? 0),
-    imageUrl: String(productData.imageUrl ?? ""),
+    imageUrl: pickFirstValidImageUrl(
+      productData.imageUrl,
+      productData.image,
+      productData.photoUrl,
+      productData.thumbnail,
+      productData.secureUrl
+    ),
     imageKey: imageKey as ProductImageKey,
     localImage: resolveProductImage(productName, category, imageKey),
     // Treat products without an explicit isActive field as active so manually added docs appear.
     isActive: productData.isActive !== false,
-    isFeatured: Boolean(productData.isFeatured),
-    isPopular: Boolean(productData.isPopular),
-    isRecentlyAdded: Boolean(productData.isRecentlyAdded),
+    isFeatured:
+      productData.isFeatured !== undefined ? Boolean(productData.isFeatured) : true,
+    isPopular:
+      productData.isPopular !== undefined ? Boolean(productData.isPopular) : true,
+    isRecentlyAdded:
+      productData.isRecentlyAdded !== undefined
+        ? Boolean(productData.isRecentlyAdded)
+        : true,
     warranty: String(productData.warranty ?? "1 Year Standard Warranty"),
     specifications: Array.isArray(productData.specifications)
       ? productData.specifications.map((line) => String(line))

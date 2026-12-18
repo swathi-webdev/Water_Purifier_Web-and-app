@@ -594,13 +594,15 @@ export function ProductsManagementPage() {
 
           <button
             type="submit"
-            disabled={isSavingProduct}
+            disabled={isSavingProduct || isUploadingImage}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary-hover active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none cursor-pointer">
-            {isSavingProduct
-              ? "Saving..."
-              : editingProductId
-                ? "Update Product"
-                : "Add Product"}
+            {isUploadingImage
+              ? "Uploading Image..."
+              : isSavingProduct
+                ? "Saving..."
+                : editingProductId
+                  ? "Update Product"
+                  : "Add Product"}
           </button>
         </div>
       </form>

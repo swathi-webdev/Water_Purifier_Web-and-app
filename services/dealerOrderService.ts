@@ -23,7 +23,7 @@ import {
 import { ensureFirebaseConfigured, logFirebaseOperationError } from "./authService";
 import { auth, db } from "./firebaseConfig";
 import { createUserNotificationInFirestore } from "./notificationService";
-import type { OrderStatus, PaymentStatus } from "./orderService";
+import type { OrderStatus, PaymentMethod, PaymentStatus } from "./orderService";
 
 export interface DealerBulkOrderItem {
   productId: string;
@@ -47,6 +47,7 @@ export interface DealerBulkOrder {
   totalAmount: number;
   notes?: string;
   status: OrderStatus;
+  paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   createdAtMs: number;
   createdAtLabel: string;
@@ -60,6 +61,7 @@ export interface PlaceDealerBulkOrderInput {
   dealerPhone: string;
   dealerEmail: string;
   items: Array<{ productId: string; quantity: number }>;
+  paymentMethod?: PaymentMethod;
   notes?: string;
 }
 
@@ -144,6 +146,8 @@ function mapFirestoreDealerOrder(
     totalAmount: Number(data.totalAmount ?? 0),
     notes: data.notes ? String(data.notes) : undefined,
     status: normalizeDealerOrderStatus(data.status),
+    paymentMethod:
+      data.paymentMethod === "razorpay_pending" ? "razorpay_pending" : "cod",
     paymentStatus:
       data.paymentStatus === "Paid" || data.paymentStatus === "Failed"
         ? data.paymentStatus
@@ -244,6 +248,7 @@ export async function placeDealerBulkOrderInFirestore(
     totalAmount,
     notes: input.notes?.trim() ?? "",
     status: "Pending" as const,
+    paymentMethod: input.paymentMethod ?? ("cod" as const),
     paymentStatus: "Pending" as const,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -276,6 +281,7 @@ export async function placeDealerBulkOrderInFirestore(
       totalAmount,
       notes: orderDoc.notes || undefined,
       status: "Pending",
+      paymentMethod: orderDoc.paymentMethod,
       paymentStatus: "Pending",
       createdAtMs: Date.now(),
       createdAtLabel: new Date().toLocaleDateString("en-IN", {

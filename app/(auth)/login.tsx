@@ -48,6 +48,9 @@ export default function CommonSignInScreen() {
   const { loginUser } = useAuth();
   const { authContainerStyle } = useResponsiveLayout();
 
+  const [selectedPortal, setSelectedPortal] = useState<"customer" | "dealer">(
+    "customer"
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -84,9 +87,9 @@ export default function CommonSignInScreen() {
 
     setIsSubmitting(true);
     try {
-      await loginUser(email, password);
+      await loginUser(email, password, selectedPortal);
       // RoleBasedNavigationGuard in app/_layout.tsx performs the single redirect
-      // based on Firestore role and dealer approval status.
+      // based on verified Firestore role and dealer approval status.
     } catch (error) {
       logFirebaseOperationError("UI SignIn", error);
       showSignInError(getFriendlyFirebaseErrorMessage(error));
@@ -118,11 +121,70 @@ export default function CommonSignInScreen() {
             <View style={styles.iconCircle}>
               <Ionicons name="water" size={34} color={AQUAPURE_COLORS.secondary} />
             </View>
-            <Text style={styles.title}>Welcome Back</Text>
-            <Text style={styles.subtitle}>
-              Sign in with your email & password for both Customer and Approved Dealer
-              accounts
+            <Text style={styles.title}>
+              {selectedPortal === "dealer" ? "Dealer Portal Sign In" : "Customer Sign In"}
             </Text>
+            <Text style={styles.subtitle}>
+              {selectedPortal === "dealer"
+                ? "Sign in with your approved AquaPure Dealer account"
+                : "Sign in with your AquaPure Customer account"}
+            </Text>
+          </View>
+
+          <View style={styles.portalSwitchRow}>
+            <Pressable
+              onPress={() => {
+                setSelectedPortal("customer");
+                setErrorMessage(null);
+              }}
+              style={[
+                styles.portalSwitchTab,
+                selectedPortal === "customer" && styles.portalSwitchTabActive,
+              ]}>
+              <Ionicons
+                name="person-outline"
+                size={16}
+                color={
+                  selectedPortal === "customer"
+                    ? AQUAPURE_COLORS.secondary
+                    : AQUAPURE_COLORS.textMuted
+                }
+              />
+              <Text
+                style={[
+                  styles.portalSwitchText,
+                  selectedPortal === "customer" && styles.portalSwitchTextActive,
+                ]}>
+                Customer Login
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                setSelectedPortal("dealer");
+                setErrorMessage(null);
+              }}
+              style={[
+                styles.portalSwitchTab,
+                selectedPortal === "dealer" && styles.portalSwitchTabDealerActive,
+              ]}>
+              <Ionicons
+                name="briefcase-outline"
+                size={16}
+                color={
+                  selectedPortal === "dealer"
+                    ? AQUAPURE_COLORS.secondary
+                    : AQUAPURE_COLORS.textMuted
+                }
+              />
+              <Text
+                style={[
+                  styles.portalSwitchText,
+                  selectedPortal === "dealer" && styles.portalSwitchTextActive,
+                ]}>
+                Dealer Login
+              </Text>
+            </Pressable>
           </View>
 
           {!isFirebaseConfigured ? (
@@ -205,7 +267,7 @@ export default function CommonSignInScreen() {
             </Pressable>
 
             <AnimatedButton
-              title="Sign In"
+              title={selectedPortal === "dealer" ? "Sign In as Dealer" : "Sign In as Customer"}
               variant="primary"
               loading={isSubmitting}
               onPress={handleSignIn}
@@ -218,89 +280,97 @@ export default function CommonSignInScreen() {
               }
             />
 
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>OR</Text>
-              <View style={styles.dividerLine} />
-            </View>
+            {selectedPortal === "customer" ? (
+              <>
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>OR</Text>
+                  <View style={styles.dividerLine} />
+                </View>
 
-            <AnimatedButton
-              title="Continue as Guest"
-              variant="secondary"
-              disabled={isSubmitting}
-              onPress={() => router.replace("/(tabs)")}
-              leftIcon={
-                <Ionicons
-                  name="storefront-outline"
-                  size={18}
-                  color={AQUAPURE_COLORS.primary}
+                <AnimatedButton
+                  title="Continue as Guest"
+                  variant="secondary"
+                  disabled={isSubmitting}
+                  onPress={() => router.replace("/(tabs)")}
+                  leftIcon={
+                    <Ionicons
+                      name="storefront-outline"
+                      size={18}
+                      color={AQUAPURE_COLORS.primary}
+                    />
+                  }
                 />
-              }
-            />
+              </>
+            ) : null}
           </View>
 
-          {/* Aligned Account Creation Options (Customer & Dealer) */}
+          {/* Portal-Specific Account Creation Option */}
           <View style={styles.accountSectionHeader}>
-            <Text style={styles.accountSectionTitle}>New to AquaPure?</Text>
+            <Text style={styles.accountSectionTitle}>
+              {selectedPortal === "dealer" ? "New Dealer Partner?" : "New to AquaPure?"}
+            </Text>
             <Text style={styles.accountSectionSubtitle}>
-              Choose how you want to create an account
+              {selectedPortal === "dealer"
+                ? "Apply separately for a Dealer Wholesale account"
+                : "Create a Customer account to shop purifiers & book service"}
             </Text>
           </View>
 
           <View style={styles.accountOptionsCard}>
-            <Pressable
-              onPress={() => router.push("/(auth)/register")}
-              style={({ pressed }) => [
-                styles.optionRow,
-                pressed && styles.optionRowPressed,
-              ]}>
-              <View style={styles.optionIconWrap}>
+            {selectedPortal === "customer" ? (
+              <Pressable
+                onPress={() => router.push("/(auth)/register")}
+                style={({ pressed }) => [
+                  styles.optionRow,
+                  pressed && styles.optionRowPressed,
+                ]}>
+                <View style={styles.optionIconWrap}>
+                  <Ionicons
+                    name="person-add-outline"
+                    size={20}
+                    color={AQUAPURE_COLORS.primary}
+                  />
+                </View>
+                <View style={styles.optionTextCol}>
+                  <Text style={styles.optionTitle}>Register as Customer</Text>
+                  <Text style={styles.optionSubtitle}>
+                    Buy purifiers, spares & book home service
+                  </Text>
+                </View>
                 <Ionicons
-                  name="person-add-outline"
-                  size={20}
-                  color={AQUAPURE_COLORS.primary}
+                  name="chevron-forward"
+                  size={18}
+                  color={AQUAPURE_COLORS.textMuted}
                 />
-              </View>
-              <View style={styles.optionTextCol}>
-                <Text style={styles.optionTitle}>Register as Customer</Text>
-                <Text style={styles.optionSubtitle}>
-                  Buy purifiers, spares & book home service
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={AQUAPURE_COLORS.textMuted}
-              />
-            </Pressable>
-
-            <View style={styles.optionDivider} />
-
-            <Pressable
-              onPress={() => router.push("/(auth)/dealer-apply")}
-              style={({ pressed }) => [
-                styles.optionRow,
-                pressed && styles.optionRowPressed,
-              ]}>
-              <View style={styles.optionIconWrap}>
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => router.push("/(auth)/dealer-apply")}
+                style={({ pressed }) => [
+                  styles.optionRow,
+                  pressed && styles.optionRowPressed,
+                ]}>
+                <View style={styles.optionIconWrap}>
+                  <Ionicons
+                    name="briefcase-outline"
+                    size={20}
+                    color={AQUAPURE_COLORS.primary}
+                  />
+                </View>
+                <View style={styles.optionTextCol}>
+                  <Text style={styles.optionTitle}>Apply as Dealer</Text>
+                  <Text style={styles.optionSubtitle}>
+                    Wholesale pricing & bulk order portal access
+                  </Text>
+                </View>
                 <Ionicons
-                  name="briefcase-outline"
-                  size={20}
-                  color={AQUAPURE_COLORS.primary}
+                  name="chevron-forward"
+                  size={18}
+                  color={AQUAPURE_COLORS.textMuted}
                 />
-              </View>
-              <View style={styles.optionTextCol}>
-                <Text style={styles.optionTitle}>Apply as Dealer</Text>
-                <Text style={styles.optionSubtitle}>
-                  Wholesale pricing & bulk order portal access
-                </Text>
-              </View>
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={AQUAPURE_COLORS.textMuted}
-              />
-            </Pressable>
+              </Pressable>
+            )}
           </View>
           </AnimatedFadeIn>
         </ScrollView>
@@ -383,6 +453,39 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
     ...AQUAPURE_SHADOW,
+  },
+  portalSwitchRow: {
+    flexDirection: "row",
+    backgroundColor: AQUAPURE_COLORS.secondary,
+    borderRadius: AQUAPURE_RADIUS.md,
+    borderWidth: 1,
+    borderColor: AQUAPURE_COLORS.border,
+    padding: 4,
+    marginBottom: AQUAPURE_SPACING.md,
+    gap: 6,
+  },
+  portalSwitchTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: AQUAPURE_RADIUS.sm,
+  },
+  portalSwitchTabActive: {
+    backgroundColor: AQUAPURE_COLORS.primary,
+  },
+  portalSwitchTabDealerActive: {
+    backgroundColor: AQUAPURE_COLORS.primaryDark,
+  },
+  portalSwitchText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.textMuted,
+  },
+  portalSwitchTextActive: {
+    color: AQUAPURE_COLORS.secondary,
   },
   errorBanner: {
     flexDirection: "row",

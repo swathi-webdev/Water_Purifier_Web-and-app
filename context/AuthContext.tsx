@@ -33,13 +33,25 @@ import {
 } from "../services/dealerService";
 import { auth, db, isFirebaseConfigured } from "../services/firebaseConfig";
 
+export interface AuthFeedbackPopup {
+  title: string;
+  message: string;
+  variant: "success" | "info";
+}
+
 interface AuthContextValue {
   currentUser: User | null;
   userProfile: UserProfile | null;
   userRole: UserRole | null;
   isAuthenticated: boolean;
   isAuthLoading: boolean;
-  loginUser: (email: string, password: string) => Promise<UserProfile>;
+  authFeedback: AuthFeedbackPopup | null;
+  clearAuthFeedback: () => void;
+  loginUser: (
+    email: string,
+    password: string,
+    expectedRole?: "customer" | "dealer"
+  ) => Promise<UserProfile>;
   registerCustomer: (input: RegisterCustomerInput) => Promise<UserProfile>;
   applyAsDealer: (input: SubmitDealerApplicationInput) => Promise<UserProfile>;
   logoutUser: () => Promise<void>;
@@ -74,6 +86,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(isFirebaseConfigured);
+  const [authFeedback, setAuthFeedback] = useState<AuthFeedbackPopup | null>(null);
+
+  const clearAuthFeedback = useCallback(() => {
+    setAuthFeedback(null);
+  }, []);
 
   // Prevents onAuthStateChanged from reading Firestore before registration finishes writing users/{uid}.
   const isAuthMutationInProgressRef = useRef(false);
@@ -162,18 +179,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   async function loginUser(
     email: string,
-    password: string
+    password: string,
+    expectedRole?: "customer" | "dealer"
   ): Promise<UserProfile> {
     isAuthMutationInProgressRef.current = true;
     try {
       const loggedInUser = await loginWithEmailAndPassword(email, password);
       try {
         const profile = await loadProfileForUser(loggedInUser, true);
-        setCurrentUser(loggedInUser);
 
         if (!profile) {
           throw new Error("Could not load user profile from Firestore.");
         }
+
+        if (expectedRole && profile.role !== expectedRole) {
+          throw new Error(
+            profile.role === "dealer"
+              ? "This account is registered as a Dealer. Please use Dealer Login."
+              : "This account is a Customer account. Please use Customer Login."
+          );
+        }
+
+        setCurrentUser(loggedInUser);
+
+        setAuthFeedback({
+          title: "Signed In Successfully",
+          message: `Welcome back, ${profile.fullName}!`,
+          variant: "success",
+        });
 
         return profile;
       } catch (profileError) {
@@ -227,6 +260,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await logoutUserAccount();
       setCurrentUser(null);
       setUserProfile(null);
+      setAuthFeedback({
+        title: "Logged Out Successfully",
+        message: "You have been signed out of AquaPure.",
+        variant: "info",
+      });
     } finally {
       isAuthMutationInProgressRef.current = false;
     }
@@ -248,6 +286,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userRole: userProfile?.role ?? null,
         isAuthenticated: Boolean(currentUser),
         isAuthLoading,
+        authFeedback,
+        clearAuthFeedback,
         loginUser,
         registerCustomer,
         applyAsDealer,

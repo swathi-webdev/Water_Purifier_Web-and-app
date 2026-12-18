@@ -16,6 +16,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef } from "react";
 
 import { AquaPureSplash } from "../components/aquapure/AquaPureSplash";
+import { AppPopupModal } from "../components/aquapure/ResponsiveShell";
 import { AQUAPURE_COLORS } from "../constants/aquapureTheme";
 import {
   AuthProvider,
@@ -28,9 +29,12 @@ import { SystemNotificationBridge } from "../services/systemNotificationService"
 
 function RoleBasedNavigationGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const segments = useSegments();
   const rootNavigationState = useRootNavigationState();
-  const { isAuthLoading, isAuthenticated, userProfile } = useAuth();
+  const { isAuthLoading, isAuthenticated, userProfile, authFeedback, clearAuthFeedback } =
+    useAuth();
   const lastRedirectKeyRef = useRef<string | null>(null);
 
   const segmentList = segments as string[];
@@ -56,9 +60,11 @@ function RoleBasedNavigationGuard({ children }: { children: React.ReactNode }) {
         }
       } else if (userProfile.dealerStatus === "approved") {
         const isInsideApprovedDealerArea =
-          topSegment === "(dealer)" &&
-          secondSegment !== "pending" &&
-          secondSegment !== "rejected";
+          (topSegment === "(dealer)" &&
+            secondSegment !== "pending" &&
+            secondSegment !== "rejected") ||
+          topSegment === "edit-profile" ||
+          topSegment === "notifications";
 
         if (!isInsideApprovedDealerArea) {
           targetRoute = "/(dealer)/(tabs)";
@@ -85,7 +91,7 @@ function RoleBasedNavigationGuard({ children }: { children: React.ReactNode }) {
     }
 
     lastRedirectKeyRef.current = redirectKey;
-    router.replace(targetRoute as never);
+    routerRef.current.replace(targetRoute as never);
   }, [
     isAuthLoading,
     isAuthenticated,
@@ -94,11 +100,21 @@ function RoleBasedNavigationGuard({ children }: { children: React.ReactNode }) {
     currentPath,
     topSegment,
     secondSegment,
-    router,
     rootNavigationState?.key,
   ]);
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <AppPopupModal
+        visible={Boolean(authFeedback)}
+        title={authFeedback?.title ?? ""}
+        message={authFeedback?.message ?? ""}
+        variant={authFeedback?.variant ?? "info"}
+        onClose={clearAuthFeedback}
+      />
+    </>
+  );
 }
 
 export default function RootLayout() {

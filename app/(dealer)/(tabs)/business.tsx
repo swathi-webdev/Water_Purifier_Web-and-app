@@ -18,7 +18,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   AnimatedFadeIn,
@@ -35,8 +35,10 @@ import { getFriendlyFirebaseErrorMessage } from "../../../services/firebaseError
 
 export default function DealerBusinessProfileScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { userProfile, logoutUser } = useAuth();
-  const { narrowContainerStyle } = useResponsiveLayout();
+  const { isTablet, mobileHorizontalPadding, narrowContainerStyle } =
+    useResponsiveLayout();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   async function performDealerLogout() {
@@ -70,7 +72,15 @@ export default function DealerBusinessProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, narrowContainerStyle]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          narrowContainerStyle,
+          !isTablet && {
+            paddingHorizontal: mobileHorizontalPadding,
+            paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+          },
+        ]}>
         <AnimatedFadeIn>
         <Text style={styles.screenTitle}>Business Profile</Text>
 
@@ -97,6 +107,22 @@ export default function DealerBusinessProfileScreen() {
         </View>
 
         <View style={styles.menuCard}>
+          <Pressable
+            onPress={() => router.push("/edit-profile")}
+            style={[styles.menuRow, styles.menuBorder]}>
+            <Ionicons
+              name="create-outline"
+              size={20}
+              color={AQUAPURE_COLORS.primary}
+            />
+            <Text style={styles.menuTitle}>Edit Business Profile</Text>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={AQUAPURE_COLORS.textLight}
+            />
+          </Pressable>
+
           <Pressable
             onPress={() => router.push("/(dealer)/offers")}
             style={[styles.menuRow, styles.menuBorder]}>
@@ -184,6 +210,7 @@ const styles = StyleSheet.create({
   },
   infoCol: {
     flex: 1,
+    minWidth: 0,
   },
   businessName: {
     fontSize: 16,

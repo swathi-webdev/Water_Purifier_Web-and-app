@@ -23,6 +23,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductImage } from "../../components/aquapure/ProductImage";
+import { RazorpayTestModal } from "../../components/aquapure/RazorpayTestModal";
 import {
   AnimatedButton,
   AnimatedFadeIn,
@@ -72,6 +73,9 @@ export default function OrderDetailsScreen() {
   const [isCancelling, setIsCancelling] = useState(false);
   const [isStartingPayment, setIsStartingPayment] = useState(false);
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
+  const [inAppRazorpayOrderId, setInAppRazorpayOrderId] = useState<string | null>(
+    null
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [popupState, setPopupState] = useState<{
     visible: boolean;
@@ -135,7 +139,12 @@ export default function OrderDetailsScreen() {
         customerPhone: order.shippingAddress.phone || "",
       });
 
-      await Linking.openURL(razorpaySession.checkoutUrl);
+      if (razorpaySession.mode === "backend" && razorpaySession.checkoutUrl) {
+        await Linking.openURL(razorpaySession.checkoutUrl);
+        return;
+      }
+
+      setInAppRazorpayOrderId(razorpaySession.razorpayOrderId);
     } catch (error) {
       setPopupState({
         visible: true,
@@ -143,7 +152,7 @@ export default function OrderDetailsScreen() {
         message:
           error instanceof Error
             ? error.message
-            : "Unable to open Razorpay Test Checkout.",
+            : "Unable to open Razorpay Checkout.",
         variant: "error",
       });
     } finally {
@@ -286,7 +295,7 @@ export default function OrderDetailsScreen() {
         {/* Header Card */}
         <View style={styles.card}>
           <View style={styles.headerTopRow}>
-            <View>
+            <View style={styles.headerMetaCol}>
               <Text style={styles.orderNumber}>{order.orderNumber}</Text>
               <Text style={styles.orderDate}>
                 Placed on {order.createdAtLabel}
@@ -316,7 +325,7 @@ export default function OrderDetailsScreen() {
               Payment:{" "}
               {order.paymentMethod === "cod"
                 ? "Cash on Delivery (COD)"
-                : "Razorpay Test Mode"}
+                : "Razorpay"}
             </Text>
             <Text style={styles.paymentStatusText}>{order.paymentStatus}</Text>
           </View>
@@ -331,12 +340,12 @@ export default function OrderDetailsScreen() {
           order.paymentStatus !== "Paid" &&
           order.status !== "Cancelled" ? (
             <View style={styles.paymentActionRow}>
-              <View style={{ flex: 1 }}>
+              <View style={styles.payNowCol}>
                 <AnimatedButton
                   title={
                     isStartingPayment
                       ? "Opening Razorpay..."
-                      : "Pay with Razorpay Test"
+                      : "Pay with Razorpay"
                   }
                   variant="primary"
                   loading={isStartingPayment}
@@ -344,12 +353,14 @@ export default function OrderDetailsScreen() {
                 />
               </View>
 
-              <AnimatedButton
-                title={isCheckingPayment ? "Checking..." : "Refresh Status"}
-                variant="secondary"
-                loading={isCheckingPayment}
-                onPress={handleCheckPaymentStatus}
-              />
+              <View style={styles.verifyStatusCol}>
+                <AnimatedButton
+                  title={isCheckingPayment ? "Checking..." : "Refresh Status"}
+                  variant="secondary"
+                  loading={isCheckingPayment}
+                  onPress={handleCheckPaymentStatus}
+                />
+              </View>
             </View>
           ) : null}
         </View>
@@ -523,6 +534,37 @@ export default function OrderDetailsScreen() {
         onConfirm={popupState.onConfirm}
         onClose={() => setPopupState((prev) => ({ ...prev, visible: false }))}
       />
+
+      <RazorpayTestModal
+        visible={Boolean(inAppRazorpayOrderId)}
+        orderNumber={order.orderNumber}
+        amountInInr={order.totalAmount}
+        razorpayOrderId={inAppRazorpayOrderId ?? ""}
+        customerName={order.shippingAddress.fullName}
+        customerPhone={order.shippingAddress.phone}
+        onSuccess={(razorpayPaymentId) => {
+          const rzpOrderId = inAppRazorpayOrderId ?? undefined;
+          setInAppRazorpayOrderId(null);
+          setOrder((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  paymentStatus: "Paid",
+                  status: prev.status === "Pending" ? "Confirmed" : prev.status,
+                  razorpayOrderId: rzpOrderId,
+                  razorpayPaymentId,
+                }
+              : prev
+          );
+          setPopupState({
+            visible: true,
+            title: "Payment Successful",
+            message: `Razorpay payment ${razorpayPaymentId} completed for order ${order.orderNumber}.`,
+            variant: "success",
+          });
+        }}
+        onDismiss={() => setInAppRazorpayOrderId(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -559,8 +601,14 @@ const styles = StyleSheet.create({
   },
   headerTopRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "flex-start",
+    gap: 8,
+  },
+  headerMetaCol: {
+    flex: 1,
+    minWidth: 0,
   },
   orderNumber: {
     fontSize: 16,
@@ -595,13 +643,17 @@ const styles = StyleSheet.create({
   },
   paymentRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
+    alignItems: "center",
+    gap: 6,
     marginTop: AQUAPURE_SPACING.md,
     paddingTop: AQUAPURE_SPACING.sm,
     borderTopWidth: 1,
     borderTopColor: AQUAPURE_COLORS.border,
   },
   paymentLabel: {
+    flexShrink: 1,
     fontSize: 12,
     color: AQUAPURE_COLORS.textMuted,
   },
@@ -711,6 +763,7 @@ const styles = StyleSheet.create({
   },
   itemInfo: {
     flex: 1,
+    minWidth: 0,
     paddingRight: AQUAPURE_SPACING.sm,
   },
   itemName: {
@@ -731,6 +784,7 @@ const styles = StyleSheet.create({
   priceLine: {
     flexDirection: "row",
     justifyContent: "space-between",
+    gap: 8,
     marginBottom: 6,
   },
   priceLabel: {
@@ -780,8 +834,17 @@ const styles = StyleSheet.create({
   },
   paymentActionRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: AQUAPURE_SPACING.sm,
     marginTop: AQUAPURE_SPACING.sm,
+  },
+  payNowCol: {
+    flexGrow: 2,
+    minWidth: 180,
+  },
+  verifyStatusCol: {
+    flexGrow: 1,
+    minWidth: 130,
   },
   payNowButton: {
     flex: 1,

@@ -41,6 +41,7 @@ export interface UserProfile {
   role: UserRole;
   dealerStatus: DealerApprovalStatus;
   businessName?: string;
+  gstNumber?: string;
   businessAddress?: string;
   addressLine?: string;
   city?: string;
@@ -395,6 +396,7 @@ export async function fetchUserProfileFromFirestore(
     businessName: userData.businessName
       ? String(userData.businessName)
       : undefined,
+    gstNumber: userData.gstNumber ? String(userData.gstNumber) : undefined,
     businessAddress: userData.businessAddress
       ? String(userData.businessAddress)
       : undefined,
@@ -461,6 +463,9 @@ export async function updateCustomerProfileDetails(
     city: string;
     state: string;
     pincode: string;
+    businessName?: string;
+    businessAddress?: string;
+    gstNumber?: string;
   }
 ): Promise<void> {
   ensureFirebaseConfigured();
@@ -468,7 +473,7 @@ export async function updateCustomerProfileDetails(
   const userRef = doc(db, "users", uid);
   const existingSnap = await getDoc(userRef);
 
-  const editableFields = {
+  const editableFields: Record<string, unknown> = {
     name: details.fullName.trim(),
     fullName: details.fullName.trim(),
     phone: details.phone.trim(),
@@ -478,6 +483,16 @@ export async function updateCustomerProfileDetails(
     pincode: details.pincode.trim(),
     updatedAt: serverTimestamp(),
   };
+
+  if (details.businessName !== undefined) {
+    editableFields.businessName = details.businessName.trim();
+  }
+  if (details.businessAddress !== undefined) {
+    editableFields.businessAddress = details.businessAddress.trim();
+  }
+  if (details.gstNumber !== undefined) {
+    editableFields.gstNumber = details.gstNumber.trim();
+  }
 
   if (existingSnap.exists()) {
     await updateDoc(userRef, editableFields);

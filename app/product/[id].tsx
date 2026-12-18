@@ -47,7 +47,8 @@ export default function ProductDetailsScreen() {
   const { addProductToCart } = useCart();
   const { productList } = useProducts();
   const safeAreaInsets = useSafeAreaInsets();
-  const { narrowContainerStyle } = useResponsiveLayout();
+  const { isTablet, isCompactMobile, mobileHorizontalPadding, narrowContainerStyle } =
+    useResponsiveLayout();
 
   const cachedProduct = productList.find((item) => item.id === id) ?? null;
 
@@ -183,7 +184,11 @@ export default function ProductDetailsScreen() {
       <ScrollView
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, narrowContainerStyle]}>
+        contentContainerStyle={[
+          styles.scrollContent,
+          narrowContainerStyle,
+          !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+        ]}>
         <AnimatedFadeIn>
         <ProductImage
           key={product.id}
@@ -191,7 +196,11 @@ export default function ProductDetailsScreen() {
           localImage={product.localImage}
           productName={product.name}
           category={product.category}
-          style={styles.heroImage}
+          style={
+            isCompactMobile
+              ? { ...styles.heroImage, ...styles.heroImageCompact }
+              : styles.heroImage
+          }
           iconSize={64}
         />
 
@@ -276,7 +285,12 @@ export default function ProductDetailsScreen() {
           styles.bottomBarSafeWrap,
           { paddingBottom: Math.max(safeAreaInsets.bottom, 10) },
         ]}>
-        <View style={[styles.bottomBar, narrowContainerStyle]}>
+        <View
+          style={[
+            styles.bottomBar,
+            narrowContainerStyle,
+            !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+          ]}>
           <View style={styles.bottomActionCol}>
             <AnimatedButton
               title="Add to Cart"
@@ -336,6 +350,10 @@ const styles = StyleSheet.create({
     height: 240,
     marginBottom: AQUAPURE_SPACING.lg,
   },
+  heroImageCompact: {
+    height: 196,
+    marginBottom: AQUAPURE_SPACING.md,
+  },
   detailsCard: {
     backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.lg,
@@ -346,11 +364,14 @@ const styles = StyleSheet.create({
   },
   badgeRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginBottom: AQUAPURE_SPACING.sm,
   },
   categoryBadge: {
+    flexShrink: 1,
     backgroundColor: AQUAPURE_COLORS.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -362,6 +383,7 @@ const styles = StyleSheet.create({
     color: AQUAPURE_COLORS.primary,
   },
   stockBadge: {
+    flexShrink: 0,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: AQUAPURE_RADIUS.full,
@@ -469,6 +491,7 @@ const styles = StyleSheet.create({
   },
   bottomActionCol: {
     flex: 1,
+    minWidth: 0,
   },
   outlineBtn: {
     flex: 1,

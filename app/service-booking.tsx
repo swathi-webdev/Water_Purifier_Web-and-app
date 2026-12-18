@@ -860,6 +860,7 @@ const styles = StyleSheet.create({
   },
   authNoticeCard: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: AQUAPURE_SPACING.sm,
     backgroundColor: AQUAPURE_COLORS.primaryLight,
@@ -973,6 +974,7 @@ const styles = StyleSheet.create({
   },
   purchasedInfo: {
     flex: 1,
+    minWidth: 0,
   },
   purchasedName: {
     fontSize: 13,
@@ -1106,8 +1108,10 @@ const styles = StyleSheet.create({
   },
   historyTopRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 6,
   },
   requestNumber: {
     fontSize: 13,

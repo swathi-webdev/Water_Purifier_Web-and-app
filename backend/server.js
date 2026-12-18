@@ -107,11 +107,16 @@ app.post("/api/payments/create-order", async (req, res) => {
   }
 
   if (adminDb) {
-    const existingOrderSnap = await adminDb
-      .collection("orders")
-      .doc(String(aquapureOrderId))
-      .get();
-    if (existingOrderSnap.exists && existingOrderSnap.data().paymentStatus === "Paid") {
+    const [existingOrderSnap, existingDealerOrderSnap] = await Promise.all([
+      adminDb.collection("orders").doc(String(aquapureOrderId)).get(),
+      adminDb.collection("dealerOrders").doc(String(aquapureOrderId)).get(),
+    ]);
+    const activeDoc = existingOrderSnap.exists
+      ? existingOrderSnap
+      : existingDealerOrderSnap.exists
+        ? existingDealerOrderSnap
+        : null;
+    if (activeDoc && activeDoc.data().paymentStatus === "Paid") {
       return res.status(409).json({
         error: "This order is already marked as Paid.",
       });
@@ -144,16 +149,18 @@ app.post("/api/payments/create-order", async (req, res) => {
     const rzpData = await rzpResponse.json();
     if (!rzpResponse.ok) {
       const rzpDescription = rzpData?.error?.description || "Failed to create Razorpay order.";
-      console.error("[AquaPure Backend] Razorpay rejected create-order:", {
-        status: rzpResponse.status,
-        error: rzpData?.error,
-      });
       if (String(rzpDescription).toLowerCase() === "access denied") {
+        console.warn(
+          "[AquaPure Backend] Razorpay rejected key (400 Access Denied). Activate/regenerate API keys in Razorpay Dashboard -> backend/.env."
+        );
         return res.status(rzpResponse.status).json({
           error:
-            "Razorpay rejected this Test API key with 'Access Denied'. Open Razorpay Dashboard (Test Mode) -> Account & Settings -> API Keys, complete any pending account activation/onboarding step or regenerate a new Test Key ID & Secret, and update backend/.env.",
+            "Razorpay rejected this API key with 'Access Denied'. Open Razorpay Dashboard -> Account & Settings -> API Keys, complete any pending account activation/onboarding step or use an active key pair, and update backend/.env.",
         });
       }
+      console.warn(
+        `[AquaPure Backend] Razorpay create-order rejected (${rzpResponse.status}): ${rzpDescription}`
+      );
       return res.status(rzpResponse.status).json({
         error: rzpDescription,
       });
@@ -235,10 +242,25 @@ app.post("/api/payments/verify", async (req, res) => {
 
   if (!isSignatureValid) {
     if (adminDb) {
-      await adminDb.collection("orders").doc(String(aquapureOrderId)).update({
-        paymentStatus: "Failed",
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+      const orderRef = adminDb.collection("orders").doc(String(aquapureOrderId));
+      const dealerOrderRef = adminDb
+        .collection("dealerOrders")
+        .doc(String(aquapureOrderId));
+      const [orderSnap, dealerSnap] = await Promise.all([
+        orderRef.get(),
+        dealerOrderRef.get(),
+      ]);
+      const targetRef = orderSnap.exists
+        ? orderRef
+        : dealerSnap.exists
+          ? dealerOrderRef
+          : null;
+      if (targetRef) {
+        await targetRef.update({
+          paymentStatus: "Failed",
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      }
     }
     return res.status(400).json({
       verified: false,
@@ -254,13 +276,23 @@ app.post("/api/payments/verify", async (req, res) => {
     verifiedAt: new Date().toISOString(),
   });
 
-  // Update Firestore order & decrement stock atomically when Admin SDK is available.
+  // Update Firestore customer or dealer order & decrement stock atomically when Admin SDK is available.
   if (adminDb) {
     const orderRef = adminDb.collection("orders").doc(String(aquapureOrderId));
+    const dealerOrderRef = adminDb
+      .collection("dealerOrders")
+      .doc(String(aquapureOrderId));
     await adminDb.runTransaction(async (tx) => {
       const orderSnap = await tx.get(orderRef);
-      if (!orderSnap.exists) return;
-      const orderData = orderSnap.data();
+      const dealerOrderSnap = orderSnap.exists ? null : await tx.get(dealerOrderRef);
+      const targetSnap = orderSnap.exists
+        ? orderSnap
+        : dealerOrderSnap?.exists
+          ? dealerOrderSnap
+          : null;
+      if (!targetSnap) return;
+
+      const orderData = targetSnap.data();
       if (orderData.paymentStatus === "Paid") return;
 
       const items = Array.isArray(orderData.items) ? orderData.items : [];
@@ -275,7 +307,7 @@ app.post("/api/payments/verify", async (req, res) => {
         }
       }
 
-      tx.update(orderRef, {
+      tx.update(targetSnap.ref, {
         paymentStatus: "Paid",
         status: "Confirmed",
         razorpayOrderId: razorpay_order_id,
@@ -302,9 +334,13 @@ app.get("/api/payments/status/:aquapureOrderId", async (req, res) => {
   const { aquapureOrderId } = req.params;
 
   if (adminDb) {
-    const snap = await adminDb.collection("orders").doc(aquapureOrderId).get();
-    if (snap.exists) {
-      const data = snap.data();
+    const [snap, dealerSnap] = await Promise.all([
+      adminDb.collection("orders").doc(aquapureOrderId).get(),
+      adminDb.collection("dealerOrders").doc(aquapureOrderId).get(),
+    ]);
+    const activeSnap = snap.exists ? snap : dealerSnap.exists ? dealerSnap : null;
+    if (activeSnap) {
+      const data = activeSnap.data();
       return res.json({
         verified: data.paymentStatus === "Paid",
         paymentStatus: data.paymentStatus || "Pending",
@@ -356,7 +392,7 @@ app.get("/api/payments/checkout-page", (req, res) => {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AquaPure Razorpay Test Checkout</title>
+    <title>AquaPure Razorpay Checkout</title>
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     <style>
       body { font-family: system-ui, sans-serif; background: #F5F8FA; color: #1F2937; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
@@ -369,7 +405,7 @@ app.get("/api/payments/checkout-page", (req, res) => {
   <body>
     <div class="card">
       <h2>AquaPure Payment</h2>
-      <p id="statusText">Opening Razorpay Test Mode Checkout for Order ${escapeHtml(orderNumber || aquapureOrderId)}...</p>
+      <p id="statusText">Opening Razorpay Checkout for Order ${escapeHtml(orderNumber || aquapureOrderId)}...</p>
       <button id="payBtn" class="btn" onclick="openCheckout()">Pay Now</button>
       <a class="link" href="aquapure://order/${escapeHtml(aquapureOrderId)}">Return to AquaPure App</a>
     </div>
@@ -434,6 +470,17 @@ app.get("/api/payments/checkout-page", (req, res) => {
   res.send(html);
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`[AquaPure Backend] Payment server listening on http://localhost:${PORT}`);
+});
+
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE") {
+    console.log(
+      `[AquaPure Backend] Port ${PORT} is already in use by an existing server instance. Reusing running payment server.`
+    );
+    process.exit(0);
+  }
+  console.error("[AquaPure Backend] Server listen error:", err);
+  process.exit(1);
 });

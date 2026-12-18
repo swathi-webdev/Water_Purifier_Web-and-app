@@ -77,7 +77,7 @@ export async function searchOpenStreetMapAddresses(searchQuery) {
 export async function detectCurrentAddressFromOpenStreetMap() {
   if (typeof navigator === "undefined" || !navigator.geolocation) {
     throw new Error(
-      "Browser location is unavailable. Type an area, city, or pincode to auto-fill."
+      "Browser GPS is unavailable. Type your area, city, or pincode to auto-fill."
     );
   }
 
@@ -88,18 +88,27 @@ export async function detectCurrentAddressFromOpenStreetMap() {
           latitude: pos.coords.latitude,
           longitude: pos.coords.longitude,
         }),
-      () =>
+      (err) => {
+        if (err && Number(err.code) === 1) {
+          reject(
+            new Error(
+              "Location permission denied. Allow location access or search by area, city, or pincode."
+            )
+          );
+          return;
+        }
         reject(
           new Error(
-            "Unable to access browser GPS. Search by area, city, or pincode instead."
+            "Unable to get exact browser GPS location. Search by area, city, or pincode instead."
           )
-        ),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+        );
+      },
+      { enableHighAccuracy: true, timeout: 14000, maximumAge: 0 }
     );
   });
 
   const url =
-    `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&accept-language=en` +
+    `https://nominatim.openstreetmap.org/reverse?format=json&addressdetails=1&zoom=18&accept-language=en` +
     `&lat=${encodeURIComponent(String(coords.latitude))}&lon=${encodeURIComponent(String(coords.longitude))}`;
 
   const response = await fetch(url, {

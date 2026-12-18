@@ -38,7 +38,8 @@ import { calculateOrderDeliveryFee } from "../../services/orderService";
 export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { narrowContainerStyle } = useResponsiveLayout();
+  const { isTablet, isCompactMobile, mobileHorizontalPadding, narrowContainerStyle } =
+    useResponsiveLayout();
   const [popupState, setPopupState] = useState<{
     visible: boolean;
     title: string;
@@ -91,7 +92,12 @@ export default function CartScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <View style={[styles.headerRow, narrowContainerStyle]}>
+      <View
+        style={[
+          styles.headerRow,
+          narrowContainerStyle,
+          !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+        ]}>
         <Text style={styles.screenTitle}>Your Cart</Text>
         {cartItems.length > 0 ? (
           <Pressable onPress={handleClearCart}>
@@ -109,18 +115,28 @@ export default function CartScreen() {
         <FlatList
           data={cartItems}
           keyExtractor={(item) => item.product.id}
-          contentContainerStyle={[styles.listContent, narrowContainerStyle]}
+          contentContainerStyle={[
+            styles.listContent,
+            narrowContainerStyle,
+            !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+          ]}
           renderItem={({ item, index }) => {
             const hasStockIssue =
               !item.product.isActive || item.quantity > item.product.stock;
             return (
-              <AnimatedFadeIn delay={Math.min(index, 6) * 40} style={styles.cartCard}>
+              <AnimatedFadeIn
+                delay={Math.min(index, 6) * 40}
+                style={[styles.cartCard, isCompactMobile && styles.cartCardCompact]}>
                 <ProductImage
                   imageUrl={item.product.imageUrl}
                   localImage={item.product.localImage}
                   productName={item.product.name}
                   category={item.product.category}
-                  style={styles.itemImage}
+                  style={
+                    isCompactMobile
+                      ? { ...styles.itemImage, ...styles.itemImageCompact }
+                      : styles.itemImage
+                  }
                   iconSize={28}
                   showCategoryBadge={false}
                 />
@@ -217,6 +233,10 @@ export default function CartScreen() {
             </Text>
           </View>
 
+          <Text style={styles.paymentHintText}>
+            Checkout supports Cash on Delivery & Razorpay
+          </Text>
+
           <AnimatedButton
             title="Proceed to Checkout"
             variant="primary"
@@ -276,6 +296,7 @@ const styles = StyleSheet.create({
   },
   cartCard: {
     flexDirection: "row",
+    alignItems: "flex-start",
     backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.lg,
     padding: AQUAPURE_SPACING.md,
@@ -284,14 +305,23 @@ const styles = StyleSheet.create({
     borderColor: AQUAPURE_COLORS.border,
     ...AQUAPURE_SHADOW,
   },
+  cartCardCompact: {
+    padding: AQUAPURE_SPACING.sm + 2,
+  },
   itemImage: {
     width: 82,
     height: 82,
     borderRadius: AQUAPURE_RADIUS.md,
     marginRight: AQUAPURE_SPACING.md,
   },
+  itemImageCompact: {
+    width: 72,
+    height: 72,
+    marginRight: AQUAPURE_SPACING.sm + 2,
+  },
   itemDetails: {
     flex: 1,
+    minWidth: 0,
     justifyContent: "space-between",
   },
   itemTitle: {
@@ -316,8 +346,10 @@ const styles = StyleSheet.create({
   },
   controlsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
     marginTop: AQUAPURE_SPACING.sm,
   },
   quantityBox: {
@@ -375,6 +407,13 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "800",
     color: AQUAPURE_COLORS.primary,
+  },
+  paymentHintText: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: AQUAPURE_COLORS.primaryDark,
+    textAlign: "center",
+    marginBottom: AQUAPURE_SPACING.sm,
   },
   checkoutButton: {
     backgroundColor: AQUAPURE_COLORS.primary,

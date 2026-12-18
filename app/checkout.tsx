@@ -25,6 +25,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AddressSearchPicker } from "../components/aquapure/AddressSearchPicker";
+import { RazorpayTestModal } from "../components/aquapure/RazorpayTestModal";
 import {
   AnimatedButton,
   AnimatedFadeIn,
@@ -47,10 +48,7 @@ import {
   placeCustomerOrderInFirestore,
   type PaymentMethod,
 } from "../services/orderService";
-import {
-  isRazorpayBackendConfigured,
-  startRazorpayTestCheckout,
-} from "../services/paymentService";
+import { startRazorpayTestCheckout } from "../services/paymentService";
 import {
   sanitizeNameInput,
   sanitizePhoneInput,
@@ -91,6 +89,14 @@ export default function CheckoutScreen() {
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<CheckoutFieldKey, string>>
   >({});
+  const [inAppRazorpaySession, setInAppRazorpaySession] = useState<{
+    orderId: string;
+    orderNumber: string;
+    totalAmount: number;
+    customerName: string;
+    customerPhone: string;
+    razorpayOrderId: string;
+  } | null>(null);
   const [popupState, setPopupState] = useState<{
     visible: boolean;
     title: string;
@@ -239,18 +245,29 @@ export default function CheckoutScreen() {
             customerPhone: normalizedPhone,
           });
 
-          await Linking.openURL(razorpaySession.checkoutUrl);
+          if (razorpaySession.mode === "backend" && razorpaySession.checkoutUrl) {
+            await Linking.openURL(razorpaySession.checkoutUrl);
+            router.replace({
+              pathname: "/order/[id]",
+              params: { id: createdOrder.id },
+            });
+            return;
+          }
 
-          router.replace({
-            pathname: "/order/[id]",
-            params: { id: createdOrder.id },
+          setInAppRazorpaySession({
+            orderId: createdOrder.id,
+            orderNumber: createdOrder.orderNumber,
+            totalAmount: createdOrder.totalAmount,
+            customerName: customerFullName.trim(),
+            customerPhone: normalizedPhone,
+            razorpayOrderId: razorpaySession.razorpayOrderId,
           });
           return;
         } catch (paymentError) {
           const paymentMessage =
             paymentError instanceof Error
               ? paymentError.message
-              : "Could not launch Razorpay Test Checkout.";
+              : "Could not launch Razorpay Checkout.";
           setPopupState({
             visible: true,
             title: "Order Saved — Payment Pending",
@@ -286,7 +303,27 @@ export default function CheckoutScreen() {
     }
   }
 
-  if (cartItems.length === 0) {
+  const confirmationPopup = (
+    <AppPopupModal
+      visible={popupState.visible}
+      title={popupState.title}
+      message={popupState.message}
+      variant={popupState.variant}
+      confirmLabel={popupState.confirmLabel ?? "OK"}
+      onClose={() => {
+        const targetId = popupState.orderIdToTrack;
+        setPopupState((prev) => ({ ...prev, visible: false }));
+        if (targetId) {
+          router.replace({
+            pathname: "/order/[id]",
+            params: { id: targetId },
+          });
+        }
+      }}
+    />
+  );
+
+  if (cartItems.length === 0 && !inAppRazorpaySession) {
     return (
       <SafeAreaView style={styles.emptySafeArea} edges={["bottom"]}>
         <EmptyState
@@ -296,6 +333,7 @@ export default function CheckoutScreen() {
           buttonLabel="Browse Catalog"
           onPressButton={() => router.replace("/(tabs)/categories")}
         />
+        {confirmationPopup}
       </SafeAreaView>
     );
   }
@@ -570,12 +608,10 @@ export default function CheckoutScreen() {
               />
               <View style={styles.paymentTextCol}>
                 <Text style={styles.paymentTitle}>
-                  Razorpay Online Payment (Test Mode)
+                  Razorpay Online Payment
                 </Text>
                 <Text style={styles.paymentSubtitle}>
-                  {isRazorpayBackendConfigured()
-                    ? "Opens official Razorpay Test Checkout with backend signature verification."
-                    : "Requires backend/server.js + EXPO_PUBLIC_PAYMENT_API_URL to open Razorpay Test Checkout."}
+                  Pay securely via UPI, Cards, or Netbanking.
                 </Text>
               </View>
             </Pressable>
@@ -626,7 +662,11 @@ export default function CheckoutScreen() {
             { paddingBottom: Math.max(insets.bottom, 12) + 4 },
           ]}>
           <AnimatedButton
-            title={`Place Order • ₹${orderTotalAmount.toLocaleString("en-IN")}`}
+            title={
+              selectedPaymentMethod === "razorpay_pending"
+                ? `Pay with Razorpay • ₹${orderTotalAmount.toLocaleString("en-IN")}`
+                : `Place Order • ₹${orderTotalAmount.toLocaleString("en-IN")}`
+            }
             variant="primary"
             loading={isPlacingOrder}
             onPress={handlePlaceOrder}
@@ -635,15 +675,31 @@ export default function CheckoutScreen() {
         </View>
       </KeyboardAvoidingView>
 
-      <AppPopupModal
-        visible={popupState.visible}
-        title={popupState.title}
-        message={popupState.message}
-        variant={popupState.variant}
-        confirmLabel={popupState.confirmLabel ?? "OK"}
-        onClose={() => {
-          const targetId = popupState.orderIdToTrack;
-          setPopupState((prev) => ({ ...prev, visible: false }));
+      {confirmationPopup}
+
+      <RazorpayTestModal
+        visible={Boolean(inAppRazorpaySession)}
+        orderNumber={inAppRazorpaySession?.orderNumber ?? ""}
+        amountInInr={inAppRazorpaySession?.totalAmount ?? 0}
+        razorpayOrderId={inAppRazorpaySession?.razorpayOrderId ?? ""}
+        customerName={inAppRazorpaySession?.customerName ?? ""}
+        customerPhone={inAppRazorpaySession?.customerPhone ?? ""}
+        onSuccess={(razorpayPaymentId) => {
+          const targetId = inAppRazorpaySession?.orderId;
+          const orderNum = inAppRazorpaySession?.orderNumber ?? "";
+          setInAppRazorpaySession(null);
+          setPopupState({
+            visible: true,
+            title: "Payment Successful",
+            message: `Razorpay payment ${razorpayPaymentId} completed for order ${orderNum}.`,
+            variant: "success",
+            orderIdToTrack: targetId,
+            confirmLabel: "Track Order",
+          });
+        }}
+        onDismiss={() => {
+          const targetId = inAppRazorpaySession?.orderId;
+          setInAppRazorpaySession(null);
           if (targetId) {
             router.replace({
               pathname: "/order/[id]",

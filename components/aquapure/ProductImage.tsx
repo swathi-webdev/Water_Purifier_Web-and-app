@@ -8,7 +8,7 @@
  */
 
 import { Ionicons } from "@expo/vector-icons";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -22,6 +22,7 @@ import {
 import { AQUAPURE_COLORS, AQUAPURE_RADIUS } from "../../constants/aquapureTheme";
 import { resolveProductImage } from "../../constants/productImages";
 import { PRODUCT_CATEGORIES, type ProductCategoryName } from "../../data/catalogData";
+import { sanitizeProductImageUrl } from "../../utils/productImageUrl";
 
 interface ProductImageProps {
   imageUrl?: string;
@@ -33,12 +34,6 @@ interface ProductImageProps {
   showCategoryBadge?: boolean;
 }
 
-function isValidHttpUrl(url?: string): url is string {
-  if (!url) return false;
-  const trimmedUrl = url.trim();
-  return trimmedUrl.startsWith("https://") || trimmedUrl.startsWith("http://");
-}
-
 export function ProductImage({
   imageUrl,
   localImage,
@@ -48,16 +43,33 @@ export function ProductImage({
   iconSize = 38,
   showCategoryBadge = true,
 }: ProductImageProps) {
+  const normalizedImageUrl = sanitizeProductImageUrl(imageUrl);
   const [isRemoteLoading, setIsRemoteLoading] = useState(false);
   const [failedRemoteUrl, setFailedRemoteUrl] = useState<string | null>(null);
   const [isFallbackLoading, setIsFallbackLoading] = useState(false);
   const [failedFallbackKey, setFailedFallbackKey] = useState<string | null>(null);
 
-  const hasValidRemoteUrl = isValidHttpUrl(imageUrl);
-  const hasRemoteFailed = Boolean(imageUrl && failedRemoteUrl === imageUrl);
+  const fallbackKey = `${category}::${productName}`;
+
+  useEffect(() => {
+    setIsRemoteLoading(false);
+    setIsFallbackLoading(false);
+    setFailedRemoteUrl(null);
+    setFailedFallbackKey(null);
+  }, [normalizedImageUrl, fallbackKey]);
+
+  useEffect(() => {
+    if (!isRemoteLoading) return;
+    const timer = setTimeout(() => setIsRemoteLoading(false), 3000);
+    return () => clearTimeout(timer);
+  }, [isRemoteLoading]);
+
+  const hasValidRemoteUrl = normalizedImageUrl.length > 0;
+  const hasRemoteFailed = Boolean(
+    normalizedImageUrl && failedRemoteUrl === normalizedImageUrl
+  );
   const shouldRenderRemoteImage = hasValidRemoteUrl && !hasRemoteFailed;
 
-  const fallbackKey = `${category}::${productName}`;
   const hasFallbackFailed = failedFallbackKey === fallbackKey;
 
   // Always resolve a product-specific local studio image as fallback.
@@ -73,19 +85,20 @@ export function ProductImage({
       {shouldRenderRemoteImage ? (
         <>
           <Image
-            key={imageUrl}
-            source={{ uri: imageUrl }}
+            key={normalizedImageUrl}
+            source={{ uri: normalizedImageUrl }}
             style={styles.image}
             resizeMode="contain"
             onLoadStart={() => setIsRemoteLoading(true)}
+            onLoad={() => setIsRemoteLoading(false)}
             onLoadEnd={() => setIsRemoteLoading(false)}
             onError={() => {
               setIsRemoteLoading(false);
-              setFailedRemoteUrl(imageUrl ?? null);
+              setFailedRemoteUrl(normalizedImageUrl);
             }}
           />
           {isRemoteLoading ? (
-            <View style={styles.loadingOverlay}>
+            <View pointerEvents="none" style={styles.loadingOverlay}>
               <ActivityIndicator size="small" color={AQUAPURE_COLORS.primary} />
             </View>
           ) : null}
@@ -98,6 +111,7 @@ export function ProductImage({
             style={styles.image}
             resizeMode="contain"
             onLoadStart={() => setIsFallbackLoading(true)}
+            onLoad={() => setIsFallbackLoading(false)}
             onLoadEnd={() => setIsFallbackLoading(false)}
             onError={() => {
               setIsFallbackLoading(false);
@@ -105,7 +119,7 @@ export function ProductImage({
             }}
           />
           {isFallbackLoading ? (
-            <View style={styles.loadingOverlay}>
+            <View pointerEvents="none" style={styles.loadingOverlay}>
               <ActivityIndicator size="small" color={AQUAPURE_COLORS.primary} />
             </View>
           ) : null}
@@ -140,7 +154,11 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   loadingOverlay: {
-    ...StyleSheet.absoluteFill,
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(255, 255, 255, 0.78)",

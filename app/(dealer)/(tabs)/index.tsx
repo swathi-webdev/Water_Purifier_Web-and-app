@@ -16,7 +16,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProductImage } from "../../../components/aquapure/ProductImage";
 import {
@@ -35,8 +35,10 @@ import { useProducts } from "../../../context/ProductsContext";
 
 export default function DealerHomeDashboard() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { userProfile } = useAuth();
-  const { containerStyle } = useResponsiveLayout();
+  const { isTablet, isCompactMobile, mobileHorizontalPadding, containerStyle } =
+    useResponsiveLayout();
   const { productList, isLoadingProducts, productsErrorMessage, refreshProducts } =
     useProducts();
 
@@ -44,13 +46,23 @@ export default function DealerHomeDashboard() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, containerStyle]}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          containerStyle,
+          !isTablet && {
+            paddingHorizontal: mobileHorizontalPadding,
+            paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+          },
+        ]}>
         {/* Dealer Portal Banner Header */}
         <AnimatedFadeIn>
         <View style={styles.dealerHeader}>
           <View style={styles.headerTopRow}>
             <View style={styles.headerTextCol}>
-              <Text style={styles.portalLabel}>AQUAPURE DEALER PORTAL</Text>
+              <Text style={styles.portalLabel}>
+                WELCOME, {(userProfile?.fullName ?? "PARTNER").toUpperCase()}
+              </Text>
               <Text numberOfLines={1} style={styles.businessTitle}>
                 {userProfile?.businessName ?? userProfile?.fullName ?? "Approved Partner"}
               </Text>
@@ -62,34 +74,31 @@ export default function DealerHomeDashboard() {
               <Ionicons
                 name="notifications-outline"
                 size={21}
-                color={AQUAPURE_COLORS.secondary}
+                color={AQUAPURE_COLORS.primary}
               />
             </Pressable>
-          </View>
-
-          <View style={styles.verifiedRow}>
-            <Ionicons
-              name="checkmark-circle"
-              size={15}
-              color={AQUAPURE_COLORS.successBackground}
-            />
-            <Text style={styles.verifiedText}>Approved Wholesale Dealer</Text>
           </View>
         </View>
         </AnimatedFadeIn>
 
         {/* Wholesale Summary Cards */}
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>{productList.length}</Text>
-            <Text style={styles.statLabel}>Wholesale SKUs</Text>
+          <View style={[styles.statCard, isCompactMobile && styles.statCardCompact]}>
+            <Text style={[styles.statValue, isCompactMobile && styles.statValueCompact]}>
+              {productList.length}
+            </Text>
+            <Text style={styles.statLabel}>Wholesale Products</Text>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>25-40%</Text>
+          <View style={[styles.statCard, isCompactMobile && styles.statCardCompact]}>
+            <Text style={[styles.statValue, isCompactMobile && styles.statValueCompact]}>
+              25-40%
+            </Text>
             <Text style={styles.statLabel}>Dealer Margin</Text>
           </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>Active</Text>
+          <View style={[styles.statCard, isCompactMobile && styles.statCardCompact]}>
+            <Text style={[styles.statValue, isCompactMobile && styles.statValueCompact]}>
+              Active
+            </Text>
             <Text style={styles.statLabel}>Account Status</Text>
           </View>
         </View>
@@ -194,10 +203,13 @@ const styles = StyleSheet.create({
     paddingBottom: AQUAPURE_SPACING.xxl,
   },
   dealerHeader: {
-    backgroundColor: AQUAPURE_COLORS.primaryDark,
+    backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.lg,
+    borderWidth: 1,
+    borderColor: AQUAPURE_COLORS.border,
     padding: AQUAPURE_SPACING.lg,
     marginBottom: AQUAPURE_SPACING.lg,
+    ...AQUAPURE_SHADOW,
   },
   headerTopRow: {
     flexDirection: "row",
@@ -206,25 +218,26 @@ const styles = StyleSheet.create({
   },
   headerTextCol: {
     flex: 1,
+    minWidth: 0,
     marginRight: AQUAPURE_SPACING.sm,
   },
   portalLabel: {
     fontSize: 10,
     fontWeight: "700",
-    color: AQUAPURE_COLORS.primaryLight,
+    color: AQUAPURE_COLORS.primary,
     letterSpacing: 0.6,
   },
   businessTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: AQUAPURE_COLORS.secondary,
+    fontSize: 19,
+    fontWeight: "800",
+    color: AQUAPURE_COLORS.text,
     marginTop: 4,
   },
   notifButton: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "rgba(255,255,255,0.16)",
+    backgroundColor: AQUAPURE_COLORS.primaryLight,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -246,6 +259,7 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
+    minWidth: 0,
     backgroundColor: AQUAPURE_COLORS.secondary,
     borderRadius: AQUAPURE_RADIUS.md,
     padding: AQUAPURE_SPACING.md,
@@ -253,10 +267,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AQUAPURE_COLORS.border,
   },
+  statCardCompact: {
+    paddingHorizontal: 6,
+    paddingVertical: 10,
+  },
   statValue: {
     fontSize: 17,
     fontWeight: "800",
     color: AQUAPURE_COLORS.primaryDark,
+  },
+  statValueCompact: {
+    fontSize: 15,
   },
   statLabel: {
     fontSize: 11,
@@ -285,6 +306,7 @@ const styles = StyleSheet.create({
   },
   offerTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   offerTitle: {
     fontSize: 14,
@@ -338,6 +360,7 @@ const styles = StyleSheet.create({
   },
   productInfoCol: {
     flex: 1,
+    minWidth: 0,
     justifyContent: "space-between",
   },
   categoryTag: {
@@ -354,6 +377,7 @@ const styles = StyleSheet.create({
   },
   priceRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 8,
     marginTop: 4,

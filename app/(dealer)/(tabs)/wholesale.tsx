@@ -6,11 +6,13 @@
  * and submits wholesale bulk orders directly into Firestore `dealerOrders`.
  */
 
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -23,6 +25,7 @@ import {
   type CategoryFilterValue,
 } from "../../../components/aquapure/CategoryChips";
 import { ProductImage } from "../../../components/aquapure/ProductImage";
+import { RazorpayTestModal } from "../../../components/aquapure/RazorpayTestModal";
 import {
   AnimatedButton,
   AnimatedFadeIn,
@@ -41,12 +44,15 @@ import { useAuth } from "../../../context/AuthContext";
 import { useProducts } from "../../../context/ProductsContext";
 import { placeDealerBulkOrderInFirestore } from "../../../services/dealerOrderService";
 import { getFriendlyFirebaseErrorMessage } from "../../../services/firebaseErrorHelper";
+import type { PaymentMethod } from "../../../services/orderService";
+import { startRazorpayTestCheckout } from "../../../services/paymentService";
 
 export default function DealerWholesaleScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { currentUser, userProfile } = useAuth();
-  const { containerStyle } = useResponsiveLayout();
+  const { isTablet, mobileHorizontalPadding, containerStyle } =
+    useResponsiveLayout();
   const {
     productList,
     isLoadingProducts,
@@ -61,8 +67,16 @@ export default function DealerWholesaleScreen() {
   const [bulkQuantities, setBulkQuantities] = useState<Record<string, number>>(
     {}
   );
+  const [selectedPaymentMethod, setSelectedPaymentMethod] =
+    useState<PaymentMethod>("cod");
   const [isSubmittingBulkOrder, setIsSubmittingBulkOrder] = useState(false);
   const [confirmModalVisible, setConfirmModalVisible] = useState(false);
+  const [inAppRazorpaySession, setInAppRazorpaySession] = useState<{
+    orderId: string;
+    orderCode: string;
+    totalAmount: number;
+    razorpayOrderId: string;
+  } | null>(null);
   const [popupState, setPopupState] = useState<{
     visible: boolean;
     title: string;
@@ -158,9 +172,49 @@ export default function DealerWholesaleScreen() {
         dealerPhone: userProfile.phone,
         dealerEmail: userProfile.email,
         items: bulkSummary.selectedItems,
+        paymentMethod: selectedPaymentMethod,
       });
 
       setBulkQuantities({});
+
+      if (selectedPaymentMethod === "razorpay_pending") {
+        try {
+          const razorpaySession = await startRazorpayTestCheckout({
+            aquapureOrderId: createdOrder.id,
+            orderNumber: createdOrder.orderCode,
+            amountInInr: createdOrder.totalAmount,
+            customerName: userProfile.businessName ?? userProfile.fullName,
+            customerEmail: userProfile.email,
+            customerPhone: userProfile.phone,
+          });
+          if (razorpaySession.mode === "backend" && razorpaySession.checkoutUrl) {
+            await Linking.openURL(razorpaySession.checkoutUrl);
+            router.push("/(dealer)/(tabs)/bulk-orders");
+            return;
+          }
+
+          setInAppRazorpaySession({
+            orderId: createdOrder.id,
+            orderCode: createdOrder.orderCode,
+            totalAmount: createdOrder.totalAmount,
+            razorpayOrderId: razorpaySession.razorpayOrderId,
+          });
+          return;
+        } catch (paymentError) {
+          const paymentMsg =
+            paymentError instanceof Error
+              ? paymentError.message
+              : "Could not open Razorpay Checkout.";
+          setPopupState({
+            visible: true,
+            title: "Bulk Order Saved — Payment Pending",
+            message: `Order ${createdOrder.orderCode} was saved, but Razorpay could not open: ${paymentMsg}\n\nYou can pay anytime from Bulk Orders.`,
+            variant: "info",
+            navigateOnClose: true,
+          });
+          return;
+        }
+      }
 
       setPopupState({
         visible: true,
@@ -210,7 +264,12 @@ export default function DealerWholesaleScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <View style={[styles.topSection, containerStyle]}>
+      <View
+        style={[
+          styles.topSection,
+          containerStyle,
+          !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+        ]}>
         <Text style={styles.screenTitle}>Wholesale Catalog</Text>
         <SearchBar
           value={searchQuery}
@@ -245,7 +304,14 @@ export default function DealerWholesaleScreen() {
           keyExtractor={(item) => item.id}
           refreshing={isLoadingProducts}
           onRefresh={refreshProducts}
-          contentContainerStyle={[styles.listContent, containerStyle]}
+          contentContainerStyle={[
+            styles.listContent,
+            containerStyle,
+            !isTablet && {
+              paddingHorizontal: mobileHorizontalPadding,
+              paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+            },
+          ]}
           renderItem={({ item, index }) => {
             const qty = bulkQuantities[item.id] ?? 0;
             const isOutOfStock = !item.isActive || item.stock <= 0;
@@ -335,8 +401,66 @@ export default function DealerWholesaleScreen() {
             styles.bulkFooter,
             { paddingBottom: AQUAPURE_SPACING.md + insets.bottom },
           ]}>
+          <View style={[styles.paymentToggleRow, containerStyle]}>
+            <Pressable
+              onPress={() => setSelectedPaymentMethod("cod")}
+              style={[
+                styles.paymentChip,
+                selectedPaymentMethod === "cod" && styles.paymentChipActive,
+              ]}>
+              <Ionicons
+                name={
+                  selectedPaymentMethod === "cod" ? "radio-button-on" : "radio-button-off"
+                }
+                size={14}
+                color={
+                  selectedPaymentMethod === "cod"
+                    ? AQUAPURE_COLORS.secondary
+                    : AQUAPURE_COLORS.primaryDark
+                }
+              />
+              <Text
+                style={[
+                  styles.paymentChipText,
+                  selectedPaymentMethod === "cod" && styles.paymentChipTextActive,
+                ]}>
+                Cash on Delivery
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setSelectedPaymentMethod("razorpay_pending")}
+              style={[
+                styles.paymentChip,
+                selectedPaymentMethod === "razorpay_pending" &&
+                  styles.paymentChipActive,
+              ]}>
+              <Ionicons
+                name={
+                  selectedPaymentMethod === "razorpay_pending"
+                    ? "radio-button-on"
+                    : "radio-button-off"
+                }
+                size={14}
+                color={
+                  selectedPaymentMethod === "razorpay_pending"
+                    ? AQUAPURE_COLORS.secondary
+                    : AQUAPURE_COLORS.primaryDark
+                }
+              />
+              <Text
+                style={[
+                  styles.paymentChipText,
+                  selectedPaymentMethod === "razorpay_pending" &&
+                    styles.paymentChipTextActive,
+                ]}>
+                Razorpay
+              </Text>
+            </Pressable>
+          </View>
+
           <View style={[styles.bulkFooterInner, containerStyle]}>
-            <View>
+            <View style={styles.bulkSummaryCol}>
               <Text style={styles.footerUnits}>
                 {bulkSummary.totalUnits} total units
               </Text>
@@ -345,7 +469,11 @@ export default function DealerWholesaleScreen() {
               </Text>
             </View>
             <AnimatedButton
-              title="Place Bulk Order"
+              title={
+                selectedPaymentMethod === "razorpay_pending"
+                  ? "Pay with Razorpay"
+                  : "Place Bulk Order"
+              }
               variant="primary"
               loading={isSubmittingBulkOrder}
               onPress={handlePlaceBulkOrder}
@@ -381,6 +509,32 @@ export default function DealerWholesaleScreen() {
           if (shouldNavigate) {
             router.push("/(dealer)/(tabs)/bulk-orders");
           }
+        }}
+      />
+
+      <RazorpayTestModal
+        visible={Boolean(inAppRazorpaySession)}
+        orderNumber={inAppRazorpaySession?.orderCode ?? ""}
+        amountInInr={inAppRazorpaySession?.totalAmount ?? 0}
+        razorpayOrderId={inAppRazorpaySession?.razorpayOrderId ?? ""}
+        customerName={
+          userProfile?.businessName ?? userProfile?.fullName ?? "AquaPure Dealer"
+        }
+        customerPhone={userProfile?.phone ?? ""}
+        onSuccess={(razorpayPaymentId) => {
+          const orderCode = inAppRazorpaySession?.orderCode ?? "";
+          setInAppRazorpaySession(null);
+          setPopupState({
+            visible: true,
+            title: "Payment Successful",
+            message: `Razorpay payment ${razorpayPaymentId} completed for wholesale order ${orderCode}.`,
+            variant: "success",
+            navigateOnClose: true,
+          });
+        }}
+        onDismiss={() => {
+          setInAppRazorpaySession(null);
+          router.push("/(dealer)/(tabs)/bulk-orders");
         }}
       />
     </SafeAreaView>
@@ -433,6 +587,7 @@ const styles = StyleSheet.create({
   },
   detailsCol: {
     flex: 1,
+    minWidth: 0,
   },
   name: {
     fontSize: 14,
@@ -461,6 +616,7 @@ const styles = StyleSheet.create({
   },
   qtyRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     gap: 8,
     marginTop: AQUAPURE_SPACING.sm,
@@ -505,10 +661,44 @@ const styles = StyleSheet.create({
     borderTopColor: AQUAPURE_COLORS.border,
     padding: AQUAPURE_SPACING.lg,
   },
+  paymentToggleRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: AQUAPURE_SPACING.sm,
+  },
+  paymentChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: AQUAPURE_RADIUS.full,
+    borderWidth: 1,
+    borderColor: AQUAPURE_COLORS.primaryDark,
+    backgroundColor: AQUAPURE_COLORS.primaryLight,
+  },
+  paymentChipActive: {
+    backgroundColor: AQUAPURE_COLORS.primaryDark,
+  },
+  paymentChipText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: AQUAPURE_COLORS.primaryDark,
+  },
+  paymentChipTextActive: {
+    color: AQUAPURE_COLORS.secondary,
+  },
   bulkFooterInner: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
+  },
+  bulkSummaryCol: {
+    flex: 1,
+    minWidth: 0,
   },
   footerUnits: {
     fontSize: 12,

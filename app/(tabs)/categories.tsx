@@ -16,7 +16,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   CategoryChips,
@@ -45,10 +45,12 @@ type PriceSortOption = "default" | "price_asc" | "price_desc";
 
 export default function CategoriesScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const routeParams = useLocalSearchParams<{ category?: string; search?: string }>();
   const { isAuthenticated, userProfile } = useAuth();
   const { addProductToCart } = useCart();
-  const { containerStyle, gridColumns } = useResponsiveLayout();
+  const { isTablet, mobileHorizontalPadding, containerStyle, gridColumns } =
+    useResponsiveLayout();
   const isAdminUser = isAuthenticated && userProfile?.role === "admin";
   const {
     productList,
@@ -183,7 +185,12 @@ export default function CategoriesScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <View style={[styles.topControls, containerStyle]}>
+      <View
+        style={[
+          styles.topControls,
+          containerStyle,
+          !isTablet && { paddingHorizontal: mobileHorizontalPadding },
+        ]}>
         <Text style={styles.screenTitle}>AquaPure Catalog</Text>
 
         <SearchBar
@@ -284,7 +291,14 @@ export default function CategoriesScreen() {
           keyExtractor={(item) => item.id}
           refreshing={isLoadingProducts}
           onRefresh={refreshProducts}
-          contentContainerStyle={[styles.listContent, containerStyle]}
+          contentContainerStyle={[
+            styles.listContent,
+            containerStyle,
+            !isTablet && {
+              paddingHorizontal: mobileHorizontalPadding,
+              paddingBottom: AQUAPURE_SPACING.xxl + insets.bottom,
+            },
+          ]}
           columnWrapperStyle={
             gridColumns > 1 ? { gap: AQUAPURE_SPACING.md } : undefined
           }
@@ -402,8 +416,10 @@ const styles = StyleSheet.create({
   },
   sortRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: AQUAPURE_SPACING.sm,
     marginTop: AQUAPURE_SPACING.sm,
   },
   countText: {
@@ -413,6 +429,7 @@ const styles = StyleSheet.create({
   },
   sortPills: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 6,
   },
   sortPill: {

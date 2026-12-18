@@ -39,14 +39,32 @@ export function useResponsiveLayout() {
   const isWeb = Platform.OS === "web";
   const isTablet = width >= 720;
   const isDesktop = width >= 1024;
+  const isCompactMobile = !isTablet && width < 380;
   const gridColumns = isDesktop ? 3 : isTablet ? 2 : 1;
+
+  // Responsive mobile dimensions that preserve tablet/desktop web geometry untouched.
+  const mobileHorizontalPadding = width < 360 ? 12 : AQUAPURE_SPACING.lg;
+  const mobileBannerWidth = Math.min(Math.max(width - mobileHorizontalPadding * 2 - 28, 236), 312);
+  const mobileHorizontalCardWidth = Math.min(
+    Math.max(Math.round((width - mobileHorizontalPadding * 2 - 14) * 0.48), 154),
+    202
+  );
+  const mobileCategoryTileWidth = Math.max(
+    74,
+    Math.min(92, Math.floor((width - mobileHorizontalPadding * 2 - 30) / 4))
+  );
 
   return {
     width,
     isWeb,
     isTablet,
     isDesktop,
+    isCompactMobile,
     gridColumns,
+    mobileHorizontalPadding,
+    bannerCardWidth: isTablet ? 288 : mobileBannerWidth,
+    horizontalCardWidth: isTablet ? 196 : 172,
+    categoryTileWidth: isTablet ? 92 : mobileCategoryTileWidth,
     containerStyle: {
       width: "100%" as const,
       maxWidth: 1120,
@@ -204,10 +222,12 @@ export function AnimatedButton({
         <>
           {leftIcon}
           <Text
+            numberOfLines={2}
             style={[
               isPrimary
                 ? AQUAPURE_BUTTONS.primaryText
                 : AQUAPURE_BUTTONS.secondaryText,
+              { textAlign: "center", flexShrink: 1 },
               textStyle,
             ]}>
             {title}
@@ -356,10 +376,12 @@ const popupStyles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: AQUAPURE_SPACING.md,
     justifyContent: "flex-end",
   },
   actionCol: {
     flex: 1,
+    minWidth: 110,
   },
 });

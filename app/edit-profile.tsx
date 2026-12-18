@@ -48,7 +48,13 @@ import {
   validatePincode,
 } from "../services/validationHelper";
 
-type ProfileFieldKey = "fullName" | "phone" | "city" | "state" | "pincode";
+type ProfileFieldKey =
+  | "fullName"
+  | "phone"
+  | "businessName"
+  | "city"
+  | "state"
+  | "pincode";
 
 function isGenericPlaceholderName(name: string): boolean {
   const normalized = name.trim().toLowerCase();
@@ -69,10 +75,17 @@ export default function EditProfileScreen() {
   const { narrowContainerStyle } = useResponsiveLayout();
   const { currentUser, userProfile, isAuthenticated, refreshUserProfile } =
     useAuth();
+  const userProfileRef = useRef(userProfile);
+  userProfileRef.current = userProfile;
+  const refreshUserProfileRef = useRef(refreshUserProfile);
+  refreshUserProfileRef.current = refreshUserProfile;
 
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [gstNumber, setGstNumber] = useState("");
   const [addressLine, setAddressLine] = useState("");
+  const isDealer = userProfile?.role === "dealer";
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
   const [pincode, setPincode] = useState("");
@@ -108,6 +121,8 @@ export default function EditProfileScreen() {
     (data: {
       fullName?: string;
       phone?: string;
+      businessName?: string;
+      gstNumber?: string;
       addressLine?: string;
       city?: string;
       state?: string;
@@ -118,6 +133,12 @@ export default function EditProfileScreen() {
       }
       if (data.phone) {
         setPhone((prev) => prev || sanitizePhoneInput(data.phone ?? ""));
+      }
+      if (data.businessName) {
+        setBusinessName((prev) => prev || data.businessName || "");
+      }
+      if (data.gstNumber) {
+        setGstNumber((prev) => prev || data.gstNumber || "");
       }
       if (data.addressLine) {
         setAddressLine((prev) => prev || data.addressLine || "");
@@ -139,8 +160,8 @@ export default function EditProfileScreen() {
     if (!isAuthenticated || !currentUser) return;
     setIsLoadingProfile(true);
     try {
-      const freshProfile = await refreshUserProfile().catch(() => null);
-      const profile = freshProfile ?? userProfile;
+      const freshProfile = await refreshUserProfileRef.current().catch(() => null);
+      const profile = freshProfile ?? userProfileRef.current;
 
       const resolvedName =
         profile?.fullName && !isGenericPlaceholderName(profile.fullName)
@@ -150,7 +171,9 @@ export default function EditProfileScreen() {
       applyProfileData({
         fullName: resolvedName,
         phone: profile?.phone,
-        addressLine: profile?.addressLine,
+        businessName: profile?.businessName,
+        gstNumber: (profile as { gstNumber?: string } | null)?.gstNumber,
+        addressLine: profile?.businessAddress || profile?.addressLine,
         city: profile?.city,
         state: profile?.state,
         pincode: profile?.pincode,
@@ -197,8 +220,6 @@ export default function EditProfileScreen() {
   }, [
     isAuthenticated,
     currentUser,
-    userProfile,
-    refreshUserProfile,
     applyProfileData,
   ]);
 
@@ -218,7 +239,9 @@ export default function EditProfileScreen() {
     applyProfileData({
       fullName: resolvedName,
       phone: userProfile?.phone,
-      addressLine: userProfile?.addressLine,
+      businessName: userProfile?.businessName,
+      gstNumber: (userProfile as { gstNumber?: string } | null)?.gstNumber,
+      addressLine: userProfile?.businessAddress || userProfile?.addressLine,
       city: userProfile?.city,
       state: userProfile?.state,
       pincode: userProfile?.pincode,
@@ -239,6 +262,10 @@ export default function EditProfileScreen() {
 
     const phoneError = validatePhoneNumber(phone);
     if (phoneError) nextErrors.phone = phoneError;
+
+    if (isDealer && businessName.trim().length < 2) {
+      nextErrors.businessName = "Business name is required.";
+    }
 
     const cityError = validatePersonName(city, "City", false);
     if (cityError) nextErrors.city = cityError;
@@ -275,13 +302,22 @@ export default function EditProfileScreen() {
         city,
         state: stateName,
         pincode: normalizedPincode,
+        ...(isDealer
+          ? {
+              businessName: businessName.trim(),
+              gstNumber: gstNumber.trim().toUpperCase(),
+              businessAddress: addressLine.trim(),
+            }
+          : {}),
       });
       await refreshUserProfile();
 
       setPopupState({
         visible: true,
         title: "Profile Updated",
-        message: "Your profile and delivery address have been saved.",
+        message: isDealer
+          ? "Your business profile details have been saved."
+          : "Your profile and delivery address have been saved.",
         variant: "success",
         navigateBackOnClose: true,
       });
@@ -397,7 +433,49 @@ export default function EditProfileScreen() {
               <Text style={styles.fieldErrorText}>{fieldErrors.phone}</Text>
             ) : null}
 
-            <Text style={styles.sectionDividerTitle}>Delivery Address</Text>
+            {isDealer ? (
+              <>
+                <Text
+                  style={[
+                    styles.label,
+                    fieldErrors.businessName && styles.labelError,
+                  ]}>
+                  Business Name *
+                </Text>
+                <TextInput
+                  value={businessName}
+                  onChangeText={(text) => {
+                    setBusinessName(text);
+                    clearFieldError("businessName");
+                  }}
+                  placeholder="Dealership / company name"
+                  placeholderTextColor={AQUAPURE_COLORS.textLight}
+                  style={[
+                    styles.input,
+                    fieldErrors.businessName && styles.inputError,
+                  ]}
+                />
+                {fieldErrors.businessName ? (
+                  <Text style={styles.fieldErrorText}>
+                    {fieldErrors.businessName}
+                  </Text>
+                ) : null}
+
+                <Text style={styles.label}>GST Number (Optional)</Text>
+                <TextInput
+                  value={gstNumber}
+                  onChangeText={(text) => setGstNumber(text.toUpperCase())}
+                  autoCapitalize="characters"
+                  placeholder="22AAAAA0000A1Z5"
+                  placeholderTextColor={AQUAPURE_COLORS.textLight}
+                  style={styles.input}
+                />
+              </>
+            ) : null}
+
+            <Text style={styles.sectionDividerTitle}>
+              {isDealer ? "Business Address" : "Delivery Address"}
+            </Text>
 
             <AddressSearchPicker
               onSelectAddress={(selectedLocation) => {
