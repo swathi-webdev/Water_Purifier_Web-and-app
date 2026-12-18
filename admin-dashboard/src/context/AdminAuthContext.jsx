@@ -22,7 +22,7 @@ export function AdminAuthProvider({ children }) {
   const [isLoadingAuth, setIsLoadingAuth] = useState(isFirebaseConfigured);
 
   useEffect(() => {
-    if (!isFirebaseConfigured) {
+    if (!isFirebaseConfigured || !auth) {
       setIsLoadingAuth(false);
       return;
     }

@@ -15,7 +15,7 @@ import { auth, db, isFirebaseConfigured, missingFirebaseKeys } from "./firebaseC
  * admin profile or a specific diagnostic reason why access was denied.
  */
 async function inspectAdminProfile(uid) {
-  if (!isFirebaseConfigured || !uid) {
+  if (!isFirebaseConfigured || !db || !uid) {
     return { profile: null, reason: "Firebase is not configured." };
   }
 

@@ -1,8 +1,10 @@
 /**
  * Firebase Web SDK Initialization for AquaPure Admin Dashboard
  *
- * Reads all configuration values from admin-dashboard/.env via Vite's
- * import.meta.env.VITE_FIREBASE_* variables (never hardcoded).
+ * Reads all configuration values from admin-dashboard/.env or Vercel
+ * Environment Variables via Vite's import.meta.env.VITE_FIREBASE_* variables.
+ * Safely defers Firebase initialization when keys are missing so the UI can
+ * render a helpful configuration notice instead of crashing to a blank screen.
  */
 
 import { getApp, getApps, initializeApp } from "firebase/app";
@@ -25,20 +27,39 @@ export const missingFirebaseKeys = Object.entries(firebaseConfig)
 
 export const isFirebaseConfigured = missingFirebaseKeys.length === 0;
 
-// Initialize Firebase App only once across Vite HMR reloads.
-export const firebaseApp =
-  getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+let firebaseApp = null;
+let auth = null;
+let db = null;
 
-export const auth = getAuth(firebaseApp);
-export const db = getFirestore(firebaseApp);
+if (isFirebaseConfigured) {
+  try {
+    firebaseApp =
+      getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+    auth = getAuth(firebaseApp);
+    db = getFirestore(firebaseApp);
+  } catch (initError) {
+    console.error("Failed to initialize Firebase in Admin Dashboard:", initError);
+    firebaseApp = null;
+    auth = null;
+    db = null;
+  }
+}
+
+export { firebaseApp, auth, db };
 
 /**
  * Returns a separate Auth instance backed by a secondary Firebase App so admins
  * can create new dealer accounts without signing out their own Admin session.
  */
 export function getSecondaryAuth() {
+  if (!isFirebaseConfigured) {
+    throw new Error(
+      "Firebase is not configured. Add VITE_FIREBASE_* environment variables."
+    );
+  }
   const secondaryAppName = "adminUserCreator";
   const existing = getApps().find((app) => app.name === secondaryAppName);
-  const secondaryApp = existing ?? initializeApp(firebaseConfig, secondaryAppName);
+  const secondaryApp =
+    existing ?? initializeApp(firebaseConfig, secondaryAppName);
   return getAuth(secondaryApp);
 }

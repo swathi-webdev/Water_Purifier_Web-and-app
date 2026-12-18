@@ -58,9 +58,21 @@ export function AdminLoginPage() {
         </div>
 
         {!isFirebaseConfigured ? (
-          <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
-            Missing environment keys in <code>admin-dashboard/.env</code>:{" "}
-            {missingFirebaseKeys.join(", ")}
+          <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800 space-y-1">
+            <p className="font-bold">Firebase configuration is missing.</p>
+            <p>
+              Add{" "}
+              <code>
+                VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN,
+                VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET,
+                VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID
+              </code>{" "}
+              to <code>admin-dashboard/.env</code> (local) or Vercel Project
+              Settings → Environment Variables, then redeploy.
+            </p>
+            <p className="text-[11px]">
+              Missing fields: {missingFirebaseKeys.join(", ")}
+            </p>
           </div>
         ) : null}
 
